@@ -1,0 +1,408 @@
+//! Проверки Android-интерфейса без телефона, аккаунта и сети.
+//! cargo run --manifest-path android/ui-tests/Cargo.toml
+//! Кадры со сгенерированными данными сохраняются в android/ui-tests/target/screens.
+use slint::{
+    platform::{self, software_renderer::*},
+    ComponentHandle,
+};
+use std::{rc::Rc, time::Duration};
+slint::include_modules!();
+#[path = "../../src/icons.rs"]
+mod icons;
+use platform::{PointerEventButton, WindowEvent};
+use std::cell::Cell;
+fn tap(app: &App, x: f32, y: f32) {
+    let position = slint::LogicalPosition::new(x, y);
+    let button = PointerEventButton::Left;
+    app.window()
+        .dispatch_event(WindowEvent::PointerPressed { position, button });
+    app.window()
+        .dispatch_event(WindowEvent::PointerReleased { position, button });
+    platform::update_timers_and_animations();
+}
+fn hold(app: &App, x: f32, y: f32) {
+    let button = PointerEventButton::Left;
+    let position = slint::LogicalPosition::new(x, y);
+    app.window()
+        .dispatch_event(WindowEvent::PointerPressed { position, button });
+    platform::update_timers_and_animations();
+    for _ in 0..15 {
+        std::thread::sleep(Duration::from_millis(50));
+        platform::update_timers_and_animations();
+        let _ = app.window().take_snapshot().unwrap();
+    }
+    platform::update_timers_and_animations();
+    app.window()
+        .dispatch_event(WindowEvent::PointerReleased { position, button });
+}
+fn swipe(app: &App, x: f32, y: f32, dx: f32, dy: f32) {
+    let pos = |k: f32| slint::LogicalPosition::new(x + dx * k, y + dy * k);
+    let button = PointerEventButton::Left;
+    app.window().dispatch_event(WindowEvent::PointerPressed {
+        position: pos(0.),
+        button,
+    });
+    for i in 1..=6 {
+        std::thread::sleep(Duration::from_millis(12));
+        platform::update_timers_and_animations();
+        app.window().dispatch_event(WindowEvent::PointerMoved {
+            position: pos(i as f32 / 6.),
+        });
+    }
+    app.window().dispatch_event(WindowEvent::PointerReleased {
+        position: pos(1.),
+        button,
+    });
+    platform::update_timers_and_animations();
+}
+fn counter() -> (Rc<Cell<usize>>, impl Fn()) {
+    let count = Rc::new(Cell::new(0));
+    let c = count.clone();
+    (count, move || c.set(c.get() + 1))
+}
+struct Mock;
+impl platform::Platform for Mock {
+    fn create_window_adapter(
+        &self,
+    ) -> Result<Rc<dyn platform::WindowAdapter>, slint::PlatformError> {
+        Ok(MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer))
+    }
+}
+fn snap(app: &App, name: &str) {
+    platform::update_timers_and_animations();
+    let _ = app.window().take_snapshot().unwrap();
+    std::thread::sleep(Duration::from_millis(580));
+    platform::update_timers_and_animations();
+    let buf = app.window().take_snapshot().unwrap();
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/screens");
+    std::fs::create_dir_all(&dir).unwrap();
+    image::save_buffer(
+        dir.join(format!("{name}.png")),
+        buf.as_bytes(),
+        buf.width(),
+        buf.height(),
+        image::ColorType::Rgba8,
+    )
+    .unwrap();
+    println!("{name}");
+}
+fn main() {
+    platform::set_platform(Box::new(Mock)).unwrap();
+    let app = App::new().unwrap();
+    app.window().set_size(slint::PhysicalSize::new(390, 844));
+    app.global::<T>().set_top(28.);
+    let now = app.global::<Now>();
+    let icons = icons::load_icons(|_| None);
+    assert!(icons.play.size().width > 0);
+    app.set_icons(icons.clone());
+    now.set_icons(icons);
+    app.set_login_code("ABCD-1234".into());
+    app.set_login_hint(
+        "Введите код на ya.ru/device. При открытии страницы код скопируется.".into(),
+    );
+    app.show().unwrap();
+    snap(&app, "login");
+    app.set_login_code("".into());
+    app.set_login_hint("Срок действия кода истёк. Запросите новый код.".into());
+    app.set_login_retry(true);
+    snap(&app, "retry");
+    let (retry, on_retry) = counter();
+    app.on_retry_login(on_retry);
+    tap(&app, 195., 525.);
+    assert_eq!(retry.get(), 1, "Повторный запрос кода");
+    app.set_logged_in(true);
+    app.set_started(true);
+    now.set_has_track(true);
+    now.set_title("Ночной экспресс в Сочи".into());
+    now.set_artists("Апрель и океан".into());
+    now.set_artist("Апрель".into());
+    now.set_source("Очень длинное название любимого плейлиста".into());
+    now.set_playing(true);
+    now.set_liked(true);
+    now.set_progress(0.39);
+    now.set_duration_seconds(243.);
+    now.set_position_text("1:35".into());
+    now.set_duration_text("4:03".into());
+    now.set_bg(slint::Color::from_rgb_u8(66, 46, 99));
+    now.set_has_lyrics(true);
+    let art=slint::Image::load_from_svg_data(br#"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'><defs><linearGradient id='sky' x2='0' y2='1'><stop stop-color='rgb(57,37,106)'/><stop offset='.72' stop-color='rgb(255,123,128)'/><stop offset='1' stop-color='rgb(255,218,141)'/></linearGradient></defs><rect width='400' height='400' fill='url(#sky)'/><circle cx='240' cy='195' r='86' fill='rgb(255,213,142)'/><path fill='rgb(71,47,113)' d='M0 164L95 253L174 208L350 277L400 170V400H0Z'/><path fill='rgb(26,22,55)' d='M0 195L140 307L302 257L400 207V400H0Z'/></svg>"#).unwrap();
+    now.set_cover(art.clone());
+    now.set_cover_big(art.clone());
+    now.set_avatar(art.clone());
+    now.set_format("MP3 320".into());
+    now.set_levels(slint::ModelRc::new(slint::VecModel::from(
+        (0..64)
+            .map(|i| {
+                if i < 25 {
+                    0.15 + ((i * 71) % 18) as f32 / 24.
+                } else {
+                    0.
+                }
+            })
+            .collect::<Vec<_>>(),
+    )));
+    now.set_atmosphere(slint::Image::load_from_svg_data(br#"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='g' x2='0.8' y2='1'><stop stop-color='rgb(59,42,119)'/><stop offset='.46' stop-color='rgb(171,83,115)'/><stop offset='1' stop-color='rgb(32,26,71)'/></linearGradient></defs><rect width='64' height='64' fill='url(#g)'/></svg>"#).unwrap());
+    snap(&app, "wave");
+    app.global::<Pages>().set_shown(true);
+    app.set_tab(1);
+    let pages = app.global::<Pages>();
+    let palette = app.global::<T>();
+    let icons = app.get_icons();
+    let quick = [
+        ("Любимые", icons.liked, 0xb3417d),
+        ("Скачано", icons.download, 0x2d9d97),
+        ("История", icons.timer, 0x7155db),
+        ("Концерты", icons.tab_concerts, 0xd66c3a),
+    ];
+    let cards = quick
+        .into_iter()
+        .map(|(name, cover, rgb)| PCard {
+            title: name.into(),
+            cover,
+            bg: slint::Color::from_argb_encoded(0xff000000 | rgb),
+            fg: slint::Color::from_argb_encoded(0xff000000 | rgb).brighter(0.25),
+            ..Default::default()
+        })
+        .collect::<Vec<_>>();
+    let mix = PBlock {
+        kind: 7,
+        text: "wave".into(),
+        title: "Персональный микс".into(),
+        subtitle: "Моя волна".into(),
+        bg: slint::Color::from_rgb_u8(95, 64, 174),
+        ..Default::default()
+    };
+    let shortcuts = PBlock {
+        kind: 9,
+        cards: slint::ModelRc::new(slint::VecModel::from(cards)),
+        ..Default::default()
+    };
+    let names = ["По дороге домой", "Вечерний свет", "Белые ночи"];
+    let mut covers = vec![art.clone()];
+    for (a, b, shape) in [
+        (
+            "#072226",
+            "#38dfbd",
+            "M55 315Q54 69 307 85L196 206L328 315Z",
+        ),
+        ("#ee8a45", "#f9db9a", "M200 45L370 330H30Z"),
+    ] {
+        let svg=format!("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'><rect width='400' height='400' fill='{a}'/><circle cx='200' cy='200' r='175' fill='none' stroke='{b}' stroke-width='3'/><path fill='{b}' d='{shape}'/></svg>");
+        covers.push(slint::Image::load_from_svg_data(svg.as_bytes()).unwrap());
+    }
+    now.set_queue(slint::ModelRc::new(slint::VecModel::from(
+        names
+            .iter()
+            .enumerate()
+            .map(|(i, name)| Row {
+                title: (*name).into(),
+                subtitle: "Апрель и океан".into(),
+                cover: covers[(i + 1) % 3].clone(),
+                ..Default::default()
+            })
+            .collect::<Vec<_>>(),
+    )));
+    let cards = names
+        .iter()
+        .enumerate()
+        .map(|(i, &name)| PCard {
+            title: name.into(),
+            subtitle: "Плейлист".into(),
+            cover: covers[i].clone(),
+            ..Default::default()
+        })
+        .collect::<Vec<_>>();
+    let recent = PBlock {
+        kind: 1,
+        title: "Продолжить слушать".into(),
+        cards: slint::ModelRc::new(slint::VecModel::from(cards)),
+        ..Default::default()
+    };
+    let rows = names
+        .iter()
+        .enumerate()
+        .map(|(i, &name)| PRow {
+            title: name.into(),
+            subtitle: "Апрель и океан".into(),
+            cover: covers[i].clone(),
+            ..Default::default()
+        })
+        .collect::<Vec<_>>();
+    let tracks = PBlock {
+        kind: 3,
+        title: "Недавно добавленные".into(),
+        rows: slint::ModelRc::new(slint::VecModel::from(rows)),
+        ..Default::default()
+    };
+    pages.set_page(PPage {
+        title: "Главная".into(),
+        root: true,
+        has_search: true,
+        blocks: slint::ModelRc::new(slint::VecModel::from(vec![mix, shortcuts, recent, tracks])),
+        ..Default::default()
+    });
+    palette.set_dark(true);
+    snap(&app, "home");
+    let (added, add) = counter();
+    pages.on_enqueue(move |_, _| add());
+    swipe(&app, 178., 646., -98., 0.);
+    assert_eq!(added.get(), 1, "Добавление свайпом");
+    let (menu, open_menu) = counter();
+    pages.on_menu(move |_, _| open_menu());
+    hold(&app, 178., 646.);
+    assert_eq!(menu.get(), 1, "Удержание строки открывает меню");
+    let lib = app.global::<Library>();
+    lib.set_active(true);
+    lib.set_title("По дороге домой".into());
+    lib.set_rows(slint::ModelRc::new(slint::VecModel::from(
+        names
+            .iter()
+            .enumerate()
+            .map(|(i, &name)| LibraryItem {
+                title: name.into(),
+                artist: "Апрель и океан".into(),
+                length: "3:43".into(),
+                selected: i != 1,
+                ..Default::default()
+            })
+            .collect::<Vec<_>>(),
+    )));
+    lib.set_count(2);
+    snap(&app, "library");
+    let (pick, on_pick) = counter();
+    lib.on_choose(move |_| on_pick());
+    tap(&app, 143., 215.);
+    assert_eq!(pick.get(), 1, "Выбор строки");
+    let (moved, on_move) = counter();
+    lib.on_move_row(move |i, d| {
+        if i == 0 && d == 1 {
+            on_move()
+        }
+    });
+    swipe(&app, 361., 218., 0., 69.);
+    assert_eq!(moved.get(), 1, "Перетаскивание за ручку");
+    lib.set_active(false);
+    app.global::<Prof>().set_screen(5);
+    snap(&app, "appearance");
+    tap(&app, 325., 245.);
+    assert_eq!(app.global::<Prof>().get_theme(), 3, "Выбор AMOLED");
+    tap(&app, 345., 374.);
+    assert_eq!(palette.get_palette(), 5, "Автоматический цвет");
+    palette.set_palette(0);
+    app.global::<Prof>().set_theme(0);
+    app.global::<Prof>().set_screen(0);
+    palette.set_dark(false);
+    snap(&app, "mini");
+    let (play, on_play) = counter();
+    now.on_play_pause(on_play);
+    tap(&app, 359., 748.);
+    assert_eq!(play.get(), 1, "Пауза в мини-плеере");
+    assert!(!now.get_player_open());
+    let (next, on_next) = counter();
+    now.on_next(on_next);
+    let button = PointerEventButton::Left;
+    for event in [
+        WindowEvent::PointerPressed {
+            position: slint::LogicalPosition::new(220., 748.),
+            button,
+        },
+        WindowEvent::PointerMoved {
+            position: slint::LogicalPosition::new(92., 748.),
+        },
+        WindowEvent::PointerReleased {
+            position: slint::LogicalPosition::new(92., 748.),
+            button,
+        },
+    ] {
+        app.window().dispatch_event(event);
+    }
+    assert_eq!(next.get(), 1, "Свайп переключает трек ровно один раз");
+    assert!(!now.get_player_open(), "Свайп не должен открывать плеер");
+    swipe(&app, 143., 748., 0., -80.);
+    assert!(now.get_player_open(), "Открытие из мини-плеера");
+    snap(&app, "player");
+    swipe(&app, 247., 278., -98., 0.);
+    assert_eq!(next.get(), 2, "Свайп обложки переключает один трек");
+    let (love, on_love) = counter();
+    now.on_add_like(on_love);
+    tap(&app, 180., 240.);
+    std::thread::sleep(Duration::from_millis(95));
+    platform::update_timers_and_animations();
+    tap(&app, 180., 240.);
+    assert_eq!(love.get(), 1, "Двойное нажатие на обложку");
+    hold(&app, 195., 610.);
+    assert!(now.get_timer_open(), "Удержание открывает таймер");
+    assert_eq!(play.get(), 1, "Удержание не ставит на паузу");
+    now.set_timer_open(false);
+    now.set_timer_on(true);
+    now.set_timer_left("17:42".into());
+    snap(&app, "after-timer");
+    tap(&app, 195., 661.);
+    assert!(
+        now.get_timer_open(),
+        "Таймер открывается по оставшемуся времени"
+    );
+    now.set_timer_open(false);
+    now.set_timer_on(false);
+    snap(&app, "timer-closed");
+    tap(&app, 195., 610.);
+    assert_eq!(play.get(), 2, "Пауза в полном плеере");
+    let seek = Rc::new(Cell::new(-1f32));
+    let value = seek.clone();
+    now.on_seek(move |v| value.set(v));
+    tap(&app, 195., 532.);
+    assert!(
+        (seek.get() - 0.5).abs() < 0.01,
+        "Перемотка в середину трека"
+    );
+    now.set_playing(false);
+    snap(&app, "paused");
+    now.set_playing(true);
+    tap(&app, 195., 702.);
+    assert!(now.get_lyrics_mode(), "Открыть текст");
+    tap(&app, 195., 215.);
+    now.set_has_lyrics(false);
+    snap(&app, "no-lyrics");
+    tap(&app, 195., 610.);
+    assert_eq!(
+        play.get(),
+        3,
+        "После смены трека без текста доступны кнопки"
+    );
+    now.set_lyrics_mode(false);
+    now.set_has_lyrics(true);
+    swipe(&app, 195., 778., 0., -97.);
+    snap(&app, "queue");
+    tap(&app, 24., 52.);
+    assert!(now.get_player_open(), "Из очереди возвращаемся в плеер");
+    now.set_title("Ночной экспресс в Сочи, полная версия концерта под открытым небом".into());
+    palette.set_type_size(2);
+    snap(&app, "long-title");
+    now.set_title("Ночной экспресс в Сочи".into());
+    palette.set_type_size(1);
+    app.global::<T>().set_system_motion(false);
+    app.window().set_size(slint::PhysicalSize::new(320, 600));
+    snap(&app, "narrow");
+    app.window().set_size(slint::PhysicalSize::new(800, 390));
+    snap(&app, "wide");
+    tap(&app, 24., 52.);
+    assert!(!now.get_player_open(), "Свернуть плеер");
+    app.window().set_size(slint::PhysicalSize::new(390, 844));
+    pages.set_page(PPage {
+        loading: true,
+        title: "История".into(),
+        ..Default::default()
+    });
+    snap(&app, "loading");
+    pages.set_page(PPage {
+        error: "Нет подключения к интернету".into(),
+        title: "История".into(),
+        ..Default::default()
+    });
+    snap(&app, "error");
+    let (again, on_again) = counter();
+    pages.on_retry(on_again);
+    tap(&app, 195., 236.);
+    assert_eq!(again.get(), 1, "Повторная загрузка страницы");
+    println!("Все проверки пройдены");
+}

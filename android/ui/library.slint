@@ -1,0 +1,158 @@
+import { ListView } from "std-widgets.slint";
+import { T, Now, IconButton } from "common.slint";
+
+export struct LibraryItem {
+    title: string,
+    artist: string,
+    length: string,
+    selected: bool,
+    playing: bool,
+}
+
+export global Library {
+    in property <bool> available;
+    in property <bool> can-pin;
+    in property <bool> pinned;
+    in property <bool> can-grid;
+    in property <bool> active;
+    in property <string> title;
+    in property <[LibraryItem]> rows;
+    in property <int> count;
+    in-out property <int> sort;
+    in-out property <string> query;
+    callback begin();
+    callback close();
+    callback pin();
+    callback refresh();
+    callback choose(int);
+    callback move-row(int,int);
+    callback perform(int);
+}
+
+component Tool inherits Rectangle {
+    in property <string> label;
+    in property <bool> active;
+    callback clicked();
+    height: 42px;
+    background: touch.pressed ? T.accent.with-alpha(0.55) : root.active ? T.accent : T.card;
+    border-radius: 15px;
+    Text {
+        text: root.label;
+        color: root.active ? #16151b : T.fg;
+        font-size: 14px; font-weight: 600;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+export component Organizer inherits Rectangle {
+    in property <length> bottom;
+    background: T.bg;
+    TouchArea {}
+    property <length> top: T.top + 6px;
+    property <length> footer: root.height - root.bottom - 68px;
+    Rectangle {
+        y: root.top; height: 48px;
+        IconButton { x: 4px; icon: Now.icons.chevron-down; tint: T.fg; label: "Закрыть"; clicked => { Library.close(); } }
+        Text { x: 56px; width: parent.width - 120px; text: Library.title; color: T.fg; font-size: 20px; font-weight: 700; overflow: elide; }
+        TouchArea {
+            x: parent.width - 60px; width: 56px;
+            Text { text: Library.count == 0 ? "Все" : "Снять"; color: T.highlight; font-size: 15px; font-weight: 600; }
+            clicked => { Library.choose(-1); }
+        }
+    }
+    Rectangle {
+        y: root.top + 52px; width: parent.width - 32px; height: 46px; border-radius: 16px; background: T.card;
+        Image { x: 14px; source: Now.icons.search; colorize: T.fg.with-alpha(0.65); width: 21px; height: 21px; }
+        if Library.query == "" && input.preedit-text == "": Text {
+            x: 46px; text: "Поиск по трекам"; color: T.fg.with-alpha(0.6); font-size: 16px;
+        }
+        FocusScope {
+            x: 46px; width: parent.width - 90px;
+            capture-key-pressed(e) => { if e.text == Key.Back { input.clear-focus(); return accept; } reject }
+            input := TextInput {
+                text <=> Library.query;
+                single-line: true; color: T.fg; font-size: 16px;
+                vertical-alignment: center;
+                edited => { Library.refresh(); list.content-y = 0px; }
+                accepted => { self.clear-focus(); }
+            }
+        }
+        if Library.query != "": TouchArea {
+            x: parent.width - 44px; width: 44px;
+            Text { text: "×"; color: T.fg; font-size: 24px; }
+            clicked => { Library.query = ""; Library.refresh(); list.content-y = 0px; }
+        }
+    }
+    sorts := Flickable {
+        y: root.top + 104px; height: 50px;
+        content-height: self.height; content-width: max(self.width, layout.preferred-width);
+        layout := HorizontalLayout {
+            x: 0; width: self.preferred-width; alignment: start;
+            padding-left: 16px; padding-right: 16px; spacing: 6px;
+            for name[i] in ["Мой порядок","Дата","Название","Исполнитель","Длина"]: Tool {
+                width: [120px,68px,98px,126px,78px][i]; label: name; active: Library.sort == i;
+                clicked => { Library.sort = i; Library.refresh(); list.content-y = 0px; Now.feedback(); }
+            }
+        }
+    }
+    list := ListView {
+        y: sorts.y + sorts.height + 4px;
+        height: max(0px,root.footer - self.y);
+        mouse-drag-pan-enabled: true;
+        for row[i] in Library.rows: Rectangle {
+            height: 66px;
+            background: row.selected ? T.accent.with-alpha(0.13) : transparent;
+            Rectangle {
+                x: 16px; width: 24px; height: 24px;
+                border-radius: 9px; border-width: 1.5px;
+                border-color: row.selected ? T.highlight : T.fg.with-alpha(0.3);
+                background: row.selected ? T.accent : transparent;
+                if row.selected: Image { source: Now.icons.check; colorize: #17151e; width: 16px; height: 16px; }
+            }
+            Text {
+                x: 52px; y: 10px; width: parent.width - 158px;
+                text: row.title; color: row.playing ? T.highlight : T.fg;
+                font-size: 16px * T.scale; font-weight: 600; overflow: elide;
+            }
+            Text {
+                x: 52px; y: 34px; width: parent.width - 158px;
+                text: row.artist; color: T.fg.with-alpha(0.68); font-size: 14px; overflow: elide;
+            }
+            Text { x: parent.width - 100px; text: row.length; color: T.fg.with-alpha(0.67); font-size: 13px; }
+            TouchArea { clicked => { Library.choose(i); } }
+            if Library.sort == 0 && Library.query == "": grip := SwipeGestureHandler {
+                x: parent.width - 51px; width: 50px; height: 66px;
+                handle-swipe-up: true; handle-swipe-down: true;
+                property <int> delta: round((self.current-position.y - self.pressed-position.y) / 66px);
+                swiped => { if self.delta != 0 { Library.move-row(i,self.delta); } }
+                Rectangle {
+                    y: grip.swiping ? grip.delta * 66px : 0px;
+                    height: 62px; width: 44px; border-radius: 14px;
+                    background: grip.swiping ? T.accent : transparent;
+                    Text {
+                        text: grip.swiping ? (clamp(i + grip.delta, 0, Library.rows.length - 1) + 1) : "≡";
+                        font-size: grip.swiping ? 16px : 23px;
+                        color: grip.swiping ? #181520 : T.fg.with-alpha(0.55);
+                    }
+                }
+            }
+        }
+    }
+    if Library.rows.length == 0: Text {
+        y: list.y + 24px; text: "Ничего не найдено"; color: T.fg.with-alpha(0.7); font-size: 16px;
+    }
+    Rectangle {
+        y: root.footer; height: 68px;
+        background: T.bg;
+        if Library.count == 0: Text {
+            width: parent.width - 32px;
+            text: Library.sort == 0 && Library.query == "" ? "Перетаскивайте за ≡. Порядок сохранится на этом телефоне." : "Отметьте треки, чтобы включить их или добавить в очередь.";
+            wrap: word-wrap; horizontal-alignment: center; color: T.fg.with-alpha(0.7); font-size: 14px;
+        }
+        if Library.count > 0: HorizontalLayout {
+            padding-left: 16px; padding-right: 16px; spacing: 8px; alignment: center;
+            Tool { width: min(164px,(root.width - 40px)/2); label: "Слушать · " + Library.count; active: true; clicked => { Library.perform(0); } }
+            Tool { width: min(164px,(root.width - 40px)/2); label: "В очередь"; clicked => { Library.perform(1); } }
+        }
+    }
+}
