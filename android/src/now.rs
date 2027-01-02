@@ -161,7 +161,9 @@ pub fn track_changed(track: Option<&Track>) {
             }
             return;
         };
-        now.set_previous_cover(now.get_cover());
+        let desktop = ui.global::<crate::T>().get_desktop();
+        let previous = now.get_cover_big();
+        now.set_previous_cover(if desktop && previous.size().width > 0 { previous } else { now.get_cover() });
         now.set_atmosphere(Image::default());
         now.set_has_track(true);
         now.set_title(t.title.clone().into());
@@ -196,8 +198,9 @@ pub fn track_changed(track: Option<&Track>) {
             });
         };
         let first = t.artist_list.first();
+        let large_cover = if desktop { 760.0 } else { 380.0 };
         image(s, t.cover.as_ref(), px(96.0), Pic::Cover);
-        image(s, t.cover.as_ref(), px(380.0).min(1080), Pic::CoverBig);
+        image(s, t.cover.as_ref(), px(large_cover).min(1080), Pic::CoverBig);
         image(s, first.and_then(|a| a.cover.as_ref()), px(52.0), Pic::Avatar);
         image(s, first.and_then(|a| a.cutout.as_ref()), px(355.0), Pic::Cutout);
 

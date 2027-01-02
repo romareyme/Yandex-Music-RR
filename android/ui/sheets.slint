@@ -1,6 +1,6 @@
 // Шторки плеера на светлом фоне: меню трека, настройки звука, таймер сна.
 
-import { Now, Sheet, Cover, QualityOption, DeviceIcon, T } from "common.slint";
+import { ActionArea, Now, Sheet, Cover, QualityOption, DeviceIcon, T } from "common.slint";
 import { Pages } from "pages.slint";
 
 component MenuItem inherits Rectangle {
@@ -23,7 +23,7 @@ component MenuItem inherits Rectangle {
         font-size: 17px;
         vertical-alignment: center;
     }
-    TouchArea {
+    ActionArea {
         clicked => { root.clicked(); }
     }
 }
@@ -57,7 +57,7 @@ component RoundItem inherits Rectangle {
         font-size: 15px;
         horizontal-alignment: center;
     }
-    TouchArea {
+    ActionArea {
         clicked => { root.clicked(); }
     }
 }
@@ -132,7 +132,7 @@ export component TrackSheet inherits Sheet {
                 vertical-alignment: center;
             }
         }
-        TouchArea {
+        ActionArea {
             clicked => {
                 root.open = false;
                 Pages.menu-action(0);
@@ -288,7 +288,7 @@ export component PickSheet inherits Sheet {
             font-size: 14px;
             overflow: elide;
         }
-        TouchArea {
+        ActionArea {
             clicked => {
                 root.open = false;
                 Pages.pick(i);
@@ -384,7 +384,7 @@ export component ArtistsSheet inherits Sheet {
             overflow: elide;
             vertical-alignment: center;
         }
-        TouchArea {
+        ActionArea {
             clicked => {
                 root.open = false;
                 Pages.pick-artist(i);
@@ -486,7 +486,7 @@ export component MenuSheet inherits Sheet {
                 vertical-alignment: center;
             }
         }
-        TouchArea {
+        ActionArea {
             clicked => {
                 root.open = false;
                 Now.track-wave();
@@ -593,7 +593,7 @@ component SortItem inherits Rectangle {
         source: Now.icons.check;
         colorize: T.fg;
     }
-    TouchArea {
+    ActionArea {
         clicked => {
             Pages.sort = root.value;
             Pages.sort-open = false;
@@ -721,7 +721,7 @@ component DeviceItem inherits Rectangle {
         source: Now.icons.check;
         colorize: T.fg;
     }
-    TouchArea {
+    ActionArea {
         clicked => { root.clicked(); }
     }
 }
@@ -835,7 +835,7 @@ export component TimerSheet inherits Sheet {
         }
         Rectangle {
             x: root.end-of-track ? parent.width - self.width : 0;
-            animate x { duration: 150ms; }
+            animate x { duration: T.motion ? 205ms : 0ms; easing: cubic-bezier(0.2, 0.72, 0.24, 1); }
             width: 22px;
             height: 22px;
             y: 1px;
@@ -844,7 +844,7 @@ export component TimerSheet inherits Sheet {
             drop-shadow-blur: 3px;
             drop-shadow-color: #0000004d;
         }
-        TouchArea {
+        ActionArea {
             clicked => { root.end-of-track = !root.end-of-track; }
         }
     }
@@ -960,7 +960,7 @@ export component TimerSheet inherits Sheet {
                 font-size: 14px;
                 font-weight: 500;
             }
-            btn := TouchArea {
+            btn := ActionArea {
                 enabled: !root.end-of-track;
                 clicked => {
                     root.minutes = min(root.max-minutes, max(0, root.minutes + step));
@@ -982,7 +982,7 @@ export component TimerSheet inherits Sheet {
             font-size: 17px;
             font-weight: 500;
         }
-        go := TouchArea {
+        go := ActionArea {
             clicked => {
                 if Now.timer-on {
                     Now.stop-timer();

@@ -1,6 +1,6 @@
 // Профиль, настройки и «О приложении», сняты с мобильного клиента.
 
-import { Icons, Now, Sheet, QualityOption, T } from "common.slint";
+import { ActionArea, Icons, Now, Sheet, QualityOption, T } from "common.slint";
 
 export global Prof {
     // 0 закрыт, 1 профиль, 2 настройки, 3 качество звука, 4 эквалайзер.
@@ -55,7 +55,7 @@ component BackArrow inherits Rectangle {
         stroke-width: 2px;
         commands: "M20 12H4 M10 5l-7 7 7 7";
     }
-    TouchArea {
+    ActionArea {
         clicked => { root.clicked(); }
     }
 }
@@ -71,7 +71,7 @@ component ToolIcon inherits Rectangle {
         source: root.icon;
         colorize: T.fg;
     }
-    TouchArea {
+    ActionArea {
         clicked => { root.clicked(); }
     }
 }
@@ -100,7 +100,7 @@ component Toggle inherits Rectangle {
         height: self.width;
         border-radius: self.width / 2;
         background: root.on ? T.bg : T.strong;
-        animate x, width { duration: 150ms; }
+        animate x, width { duration: T.motion ? 205ms : 0ms; easing: cubic-bezier(0.2, 0.72, 0.24, 1); }
     }
 }
 
@@ -145,7 +145,7 @@ component SetRow inherits Rectangle {
         source: root.icons.open;
         colorize: T.fg.with-alpha(0.30);
     }
-    TouchArea {
+    ActionArea {
         clicked => { root.clicked(); }
     }
 }
@@ -180,7 +180,7 @@ component MenuRow inherits Rectangle {
         height: 1px;
         background: T.line;
     }
-    TouchArea {
+    ActionArea {
         clicked => { root.clicked(); }
     }
 }
@@ -225,7 +225,7 @@ component Screen inherits Rectangle {
     in property <length> content-height;
     callback back();
     background: T.bg;
-    animate background { duration: T.motion ? 220ms : 0ms; }
+    animate background { duration: T.motion ? 260ms : 0ms; easing: ease-in-out; }
     TouchArea { }
     flick := Flickable {
         x: T.desktop ? (root.width - self.width) / 2 : 0px;
@@ -253,7 +253,7 @@ component Screen inherits Rectangle {
         y: 0;
         height: flick.y;
         background: T.bg;
-    animate background { duration: T.motion ? 220ms : 0ms; }
+    animate background { duration: T.motion ? 260ms : 0ms; easing: ease-in-out; }
     }
     BackArrow {
         x: 4px;
@@ -277,7 +277,7 @@ component ProfilePage inherits Rectangle {
     in property <Icons> icons;
     in property <length> bottom;
     background: T.bg;
-    animate background { duration: T.motion ? 220ms : 0ms; }
+    animate background { duration: T.motion ? 260ms : 0ms; easing: ease-in-out; }
     TouchArea { }
     BackArrow {
         x: 4px;
@@ -489,7 +489,7 @@ component SettingsPage inherits Screen {
                 border-radius: 16px; background: T.card;
                 property <bool> available: Prof.fade-seconds + step >= 1 && Prof.fade-seconds + step <= 10;
                 Text { text: i == 0 ? "−" : "+"; font-size: 23px; color: parent.available ? T.fg : T.fg.with-alpha(0.35); }
-                TouchArea {
+                ActionArea {
                     enabled: parent.available;
                     clicked => { Prof.fade-seconds += step; Prof.changed(); Now.feedback(); }
                 }
@@ -599,7 +599,7 @@ component EqPage inherits Screen {
                     color: Prof.eq-preset == i ? T.bg : T.fg;
                     font-size: 15px;
                 }
-                TouchArea {
+                ActionArea {
                     clicked => { Prof.eq-pick(i); }
                 }
             }
@@ -644,7 +644,7 @@ component Choice inherits Rectangle {
             height: 40px;
             border-radius: 13px;
             background: T.accent;
-            animate x { duration: T.motion ? 220ms : 0ms; easing: ease-out; }
+            animate x { duration: T.motion ? 260ms : 0ms; easing: cubic-bezier(0.2, 0.72, 0.24, 1); }
         }
         for item[i] in root.titles: Rectangle {
             x: 3px + i * self.width;
@@ -655,7 +655,7 @@ component Choice inherits Rectangle {
                 font-weight: 600;
                 color: root.current == i ? #17141e : T.fg;
             }
-            TouchArea { clicked => { root.current = i; root.picked(); Now.feedback(); } }
+            ActionArea { clicked => { root.current = i; root.picked(); Now.feedback(); } }
         }
     }
 }
@@ -691,7 +691,7 @@ component Appearance inherits Screen {
                         if i >= 5: Text { text: i == 5 ? "A" : "S"; color: #14141a; font-weight: 800; }
                     }
                 }
-                TouchArea { clicked => { T.palette = i; T.save(); Now.feedback(); } }
+                ActionArea { clicked => { T.palette = i; T.save(); Now.feedback(); } }
             }
         }
         Text { text: T.system-accent-available ? "A · цвет обложки     S · цвет системы" : "A · цвет текущей обложки"; color: T.fg.with-alpha(0.7); font-size: 14px; horizontal-alignment: center; }
@@ -746,14 +746,14 @@ component AboutLink inherits Rectangle {
         color: T.fg;
         font-size: 17px * T.scale;
     }
-    TouchArea {
+    ActionArea {
         clicked => { root.clicked(); }
     }
 }
 
 export component AboutPage inherits Rectangle {
     background: T.bg;
-    animate background { duration: T.motion ? 220ms : 0ms; }
+    animate background { duration: T.motion ? 260ms : 0ms; easing: ease-in-out; }
     TouchArea { }
     BackArrow {
         x: 4px;
@@ -777,7 +777,7 @@ export component AboutPage inherits Rectangle {
             color: T.fg.with-alpha(0.48);
             font-size: 15px;
             horizontal-alignment: center;
-            TouchArea {
+            ActionArea {
                 clicked => { Prof.link("update"); }
             }
         }
@@ -824,7 +824,7 @@ export component AboutPage inherits Rectangle {
             font-size: 15px;
             horizontal-alignment: center;
             vertical-alignment: center;
-            TouchArea {
+            ActionArea {
                 clicked => { Prof.link("components"); }
             }
         }
@@ -857,7 +857,7 @@ export component LogoutSheet inherits Sheet {
             font-size: 17px * T.scale;
             font-weight: 500;
         }
-        TouchArea {
+        ActionArea {
             clicked => {
                 Prof.logout-open = false;
                 Prof.logout();
@@ -877,7 +877,7 @@ export component LogoutSheet inherits Sheet {
             font-size: 17px * T.scale;
             font-weight: 500;
         }
-        TouchArea {
+        ActionArea {
             clicked => { Prof.logout-open = false; }
         }
     }

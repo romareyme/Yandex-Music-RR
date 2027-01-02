@@ -2,7 +2,7 @@
 
 import { Library } from "library.slint";
 import { ListView } from "std-widgets.slint";
-import { Icons, Now, Cover, T, Pulse, IconButton } from "common.slint";
+import { ActionArea, Icons, Now, Cover, T, Pulse, IconButton } from "common.slint";
 import { Prof } from "profile.slint";
 
 export struct PCard {
@@ -186,7 +186,7 @@ component Heading inherits Rectangle {
             colorize: T.fg;
         }
     }
-    TouchArea {
+    ActionArea {
         enabled: root.more;
         clicked => { root.clicked(); }
     }
@@ -230,7 +230,7 @@ component CardsRow inherits Flickable {
             overflow: elide;
             horizontal-alignment: (root.center || c.round) ? TextHorizontalAlignment.center : TextHorizontalAlignment.left;
         }
-        TouchArea {
+        ActionArea {
             clicked => { root.clicked(i); }
         }
     }
@@ -248,7 +248,7 @@ component TrackLine inherits Rectangle {
     border-radius: T.desktop ? 12px : 0px;
     background: self.current ? (T.desktop ? T.highlight.with-alpha(0.13) : T.card)
         : T.desktop && (row-hit.has-hover || queue-hit.has-hover || track-menu.has-hover) ? T.fg.with-alpha(0.055) : transparent;
-    animate background { duration: T.desktop && T.motion ? 135ms : 0ms; }
+    animate background { duration: T.desktop && T.motion ? 190ms : 0ms; easing: ease-in-out; }
     property <length> tail: T.desktop ? 90px : 48px;
     // Место трека в альбоме, у играющего вместо него индикатор.
     if root.item.pos != "" && !(root.plain && root.current): Text {
@@ -322,7 +322,7 @@ component TrackLine inherits Rectangle {
         running: row-hit.pressed && !row-hit.used && abs(row-hit.dx) < 12px && abs(row-hit.dy) < 12px;
         triggered => { row-hit.used = true; Now.feedback(); root.menu(); }
     }
-    row-hit := TouchArea {
+    row-hit := ActionArea {
         mouse-cursor: T.desktop ? pointer : default;
         property <bool> used;
         property <length> dx: self.mouse-x - self.pressed-x;
@@ -345,7 +345,7 @@ component TrackLine inherits Rectangle {
             Text { text: "+ В очередь"; color: abs(row-hit.dx) > 62px ? #17171a : T.fg; font-size: 15px; font-weight: 600; }
         }
     }
-    queue-hit := TouchArea {
+    queue-hit := ActionArea {
         visible: T.desktop;
         x: root.width - 91px;
         width: 40px; height: 40px;
@@ -359,7 +359,7 @@ component TrackLine inherits Rectangle {
         }
         clicked => { root.enqueue(); }
     }
-    track-menu := TouchArea {
+    track-menu := ActionArea {
         x: root.width - 52px;
         width: 48px;
         mouse-cursor: T.desktop ? pointer : default;
@@ -405,7 +405,7 @@ component RoundButton inherits Rectangle {
         font-weight: 500;
         horizontal-alignment: center;
     }
-    TouchArea {
+    ActionArea {
         clicked => { root.clicked(); }
     }
 }
@@ -498,7 +498,7 @@ component AlbumHead inherits Rectangle {
     callback action(int);
     height: 532px;
     background: root.block.bg;
-    TouchArea {
+    ActionArea {
         x: (root.width - 238px) / 2;
         y: 96px;
         width: 238px;
@@ -540,7 +540,7 @@ component AlbumHead inherits Rectangle {
             vertical-alignment: center;
         }
     }
-    TouchArea {
+    ActionArea {
         x: 40px;
         y: 384px;
         width: root.width - 80px;
@@ -676,7 +676,7 @@ component Chips inherits Flickable {
                     vertical-alignment: center;
                 }
             }
-            TouchArea {
+            ActionArea {
                 clicked => { root.clicked(i); }
             }
         }
@@ -721,7 +721,7 @@ component Grid inherits Rectangle {
             font-size: 13px;
             overflow: elide;
         }
-        TouchArea {
+        ActionArea {
             clicked => { root.clicked(i); }
         }
     }
@@ -786,7 +786,7 @@ component ConcertGrid inherits Rectangle {
             font-size: 14px * T.scale;
             overflow: elide;
         }
-        TouchArea {
+        ActionArea {
             clicked => { root.clicked(i); }
         }
     }
@@ -918,7 +918,7 @@ component BlockView inherits Rectangle {
                 font-size: 14px * T.scale;
                 overflow: elide;
             }
-            TouchArea {
+            ActionArea {
                 clicked => { Pages.card(root.index, i); }
             }
         }
@@ -965,7 +965,7 @@ component BlockView inherits Rectangle {
                 wrap: word-wrap;
                 overflow: elide;
             }
-            TouchArea {
+            ActionArea {
                 clicked => { Pages.card(root.index, i); }
             }
         }
@@ -1040,7 +1040,7 @@ component BlockView inherits Rectangle {
                 font-size: 15px;
                 overflow: elide;
             }
-            TouchArea {
+            ActionArea {
                 clicked => { Pages.card(root.index, i); }
             }
         }
@@ -1079,7 +1079,7 @@ component BlockView inherits Rectangle {
                             vertical-alignment: center;
                         }
                     }
-                    TouchArea {
+                    ActionArea {
                         clicked => { Pages.chip(root.index, i); }
                     }
                 }
@@ -1136,7 +1136,7 @@ component BlockView inherits Rectangle {
                     }
                 }
             }
-            TouchArea {
+            ActionArea {
                 clicked => { Pages.card(root.index, i); }
             }
         }
@@ -1200,7 +1200,7 @@ component BlockView inherits Rectangle {
                     }
                 }
             }
-            TouchArea {
+            ActionArea {
                 clicked => { Pages.action(root.index, 0); }
             }
         }
@@ -1241,7 +1241,7 @@ component BlockView inherits Rectangle {
                 horizontal-alignment: center;
                 overflow: elide;
             }
-            TouchArea {
+            ActionArea {
                 clicked => { Pages.card(root.index, i); }
             }
         }
@@ -1257,7 +1257,7 @@ component BlockView inherits Rectangle {
             border-radius: 12px;
             background: shortcut-hit.has-hover ? c.bg.with-alpha(0.30) : c.bg.with-alpha(0.16);
             border-width: 1px; border-color: shortcut-hit.has-hover ? c.fg.with-alpha(0.60) : T.fg.with-alpha(0.10);
-            animate background, border-color { duration: T.motion ? 160ms : 0ms; }
+            animate background, border-color { duration: T.motion ? 210ms : 0ms; easing: ease-in-out; }
             Rectangle {
                 x: 9px; width: 34px; height: 34px; border-radius: 9px;
                 background: @linear-gradient(130deg, c.bg 0%, c.fg 100%);
@@ -1269,7 +1269,7 @@ component BlockView inherits Rectangle {
             }
             accessible-role: button; accessible-label: c.title;
             accessible-action-default => { Pages.card(root.index, i); }
-            shortcut-hit := TouchArea { mouse-cursor: pointer; clicked => { Pages.card(root.index, i); } }
+            shortcut-hit := ActionArea { mouse-cursor: pointer; clicked => { Pages.card(root.index, i); } }
         }
     }
     if root.kind == K.link: Rectangle {
@@ -1316,7 +1316,7 @@ component BlockView inherits Rectangle {
             source: root.icons.arrow-right;
             colorize: T.fg.with-alpha(0.40);
         }
-        TouchArea {
+        ActionArea {
             clicked => { Pages.more(root.index); }
         }
     }
@@ -1357,7 +1357,7 @@ component BlockView inherits Rectangle {
                 color: #ffffff99;
                 font-size: 15px;
             }
-            TouchArea {
+            ActionArea {
                 clicked => { Pages.more(root.index); }
             }
         }
@@ -1407,7 +1407,7 @@ component BlockView inherits Rectangle {
                 wrap: word-wrap;
                 overflow: elide;
             }
-            TouchArea {
+            ActionArea {
                 clicked => { Pages.card(root.index, i); }
             }
         }
@@ -1438,7 +1438,7 @@ component BlockView inherits Rectangle {
                 wrap: word-wrap;
                 overflow: elide;
             }
-            TouchArea {
+            ActionArea {
                 clicked => { Pages.card(root.index, i); }
             }
         }
@@ -1537,7 +1537,7 @@ component BlockView inherits Rectangle {
                     }
                 }
             }
-            TouchArea {
+            ActionArea {
                 clicked => { Pages.card(root.index, i); }
             }
         }
@@ -1564,7 +1564,7 @@ component BlockView inherits Rectangle {
                 source: Pages.here && Now.playing ? root.icons.pause : root.icons.play;
                 colorize: #000;
             }
-            TouchArea {
+            ActionArea {
                 clicked => { Pages.action(root.index, 2); }
             }
         }
@@ -1603,7 +1603,7 @@ component BlockView inherits Rectangle {
                 font-size: 16px;
                 overflow: elide;
             }
-            TouchArea {
+            ActionArea {
                 clicked => { Pages.card(root.index, i); }
             }
         }
@@ -1674,7 +1674,7 @@ component BlockView inherits Rectangle {
             color: T.fg.with-alpha(0.50);
             font-size: 15px;
         }
-        TouchArea {
+        ActionArea {
             clicked => { Pages.more(root.index); }
         }
     }
@@ -1684,7 +1684,7 @@ export component PageView inherits Rectangle {
     in property <Icons> icons;
     in property <length> bottom: 160px;
     background: T.bg;
-    animate background { duration: T.motion ? 240ms : 0ms; }
+    animate background { duration: T.motion ? 285ms : 0ms; easing: ease-in-out; }
     property <PPage> page: Pages.page;
     property <length> bar-y: T.top;
     property <length> bar-h: T.desktop ? 62px : 56px;
@@ -1711,7 +1711,7 @@ export component PageView inherits Rectangle {
     }
     if root.page.loading: skeleton := Rectangle {
         y: list.y; height: max(0px,root.height - self.y - root.bottom); clip: true;
-        property <float> pulse: T.full && !Now.player-open && Prof.screen == 0 ? abs(1 - mod(animation-tick() / 760ms,2)) : 0.6;
+        property <float> pulse: T.full && !Now.player-open && Prof.screen == 0 ? (1 + cos(animation-tick() / 1520ms * 360deg)) / 2 : 0.6;
         for i in 8: Rectangle {
             y: 8px + i * 78px;
             height: 72px;
@@ -1734,7 +1734,7 @@ export component PageView inherits Rectangle {
         Rectangle {
             y: 128px; height: 48px; width: 172px; border-radius: 24px; background: T.accent;
             Text { text: "Повторить"; font-weight: 700; color: #171720; font-size: 16px; }
-            TouchArea { clicked => { Pages.retry(); } }
+            ActionArea { clicked => { Pages.retry(); } }
         }
     }
 
@@ -1780,7 +1780,7 @@ export component PageView inherits Rectangle {
             stroke-width: 2px;
             commands: "M20 12H4 M10 5l-7 7 7 7";
         }
-        TouchArea {
+        ActionArea {
             clicked => { Pages.back(); }
         }
     }
@@ -1795,24 +1795,24 @@ export component PageView inherits Rectangle {
             source: root.icons.profile;
             colorize: T.fg;
         }
-        TouchArea {
+        ActionArea {
             clicked => { Prof.screen = 1; }
         }
     }
     if Library.available: Rectangle {
         x: parent.width - 54px; y: root.bar-y + 4px; width: 48px; height: 48px;
         Image { source: root.icons.search; width: 23px; height: 23px; colorize: T.fg; }
-        TouchArea { clicked => { Library.begin(); } }
+        ActionArea { clicked => { Library.begin(); } }
     }
     if Library.can-pin: Rectangle {
         x: parent.width - 102px; y: root.bar-y + 4px; width: 48px; height: 48px;
         Text { text: Library.pinned ? "★" : "☆"; color: Library.pinned ? T.highlight : T.fg; font-size: 26px; }
-        TouchArea { clicked => { Library.pin(); } }
+        ActionArea { clicked => { Library.pin(); } }
     }
     if Library.can-grid: Rectangle {
         x: parent.width - 102px; y: root.bar-y + 4px; width: 48px; height: 48px;
         Text { text: T.grid ? "☰" : "⊞"; color: T.fg; font-size: 26px; }
-        TouchArea { clicked => { T.grid = !T.grid; T.save(); } }
+        ActionArea { clicked => { T.grid = !T.grid; T.save(); } }
     }
     if root.page.has-sort && !root.page.search: Rectangle {
         x: root.width - (root.page.has-search ? 104px : 56px);
@@ -1825,7 +1825,7 @@ export component PageView inherits Rectangle {
             source: root.icons.sort;
             colorize: root.solid ? T.fg : #fff;
         }
-        TouchArea {
+        ActionArea {
             clicked => { Pages.sort-open = true; }
         }
     }
@@ -1840,7 +1840,7 @@ export component PageView inherits Rectangle {
             source: root.icons.search;
             colorize: root.solid ? T.fg : #fff;
         }
-        TouchArea {
+        ActionArea {
             clicked => { Pages.open-search(); }
         }
     }
@@ -1853,8 +1853,8 @@ export component PageView inherits Rectangle {
         background: T.desktop ? T.card : T.bg;
         border-width: 1.5px;
         border-color: T.desktop ? (query-input.has-focus ? T.highlight.with-alpha(0.72) : T.fg.with-alpha(0.16)) : #d9c6ff;
-        animate border-color { duration: T.desktop && T.motion ? 140ms : 0ms; }
-        TouchArea {
+        animate border-color { duration: T.desktop && T.motion ? 195ms : 0ms; easing: ease-in-out; }
+        ActionArea {
             x: 50px;
             y: 0;
             width: parent.width - 50px;
@@ -1880,7 +1880,7 @@ export component PageView inherits Rectangle {
                 stroke-width: 2px;
                 commands: "M15 4l-8 8 8 8";
             }
-            TouchArea {
+            ActionArea {
                 clicked => { Pages.back(); }
             }
         }
@@ -1928,7 +1928,7 @@ export component PageView inherits Rectangle {
                 accepted => { Pages.search-submit(self.text); }
             }
         }
-        if T.desktop && Pages.query != "": TouchArea {
+        if T.desktop && Pages.query != "": ActionArea {
             x: parent.width - 40px; width: 39px; height: parent.height;
             mouse-cursor: pointer;
             accessible-role: button; accessible-label: "Очистить поиск";
@@ -1957,7 +1957,7 @@ export component PageView inherits Rectangle {
                 stroke-width: 2px;
                 commands: "M5 5l14 14 M19 5L5 19";
             }
-            TouchArea {
+            ActionArea {
                 clicked => { Pages.viewer-open = false; }
             }
         }

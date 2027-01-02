@@ -178,10 +178,10 @@ export component Pulse inherits Rectangle {
     width: 20px;
     height: 20px;
     for i in 4: Rectangle {
-        property <float> phase: root.running ? mod(animation-tick() / (310ms + i * 36ms) + i * 0.56, 2) : 1;
+        property <float> phase: root.running ? (1 + cos(animation-tick() / (690ms + i * 72ms) * 360deg + i * 101deg)) / 2 : 0;
         x: i * 5px + 1px;
         width: 3px;
-        height: 4px + 13px * abs(self.phase - 1);
+        height: 4px + 13px * self.phase;
         border-radius: 1.5px;
         background: root.tint;
     }
@@ -220,6 +220,27 @@ export component HeartBurst inherits Rectangle {
     }
 }
 
+/// Подсветка кнопок, карточек и строк с неизменной областью клика.
+export component ActionArea inherits TouchArea {
+    in property <length> feedback-radius: 12px;
+    in property <color> feedback-ink: T.fg;
+    mouse-cursor: pointer;
+    Rectangle {
+        x: 1px;
+        y: 1px;
+        width: max(0px, root.width - 2px);
+        height: max(0px, root.height - 2px);
+        border-radius: min(root.feedback-radius, self.height / 2, self.width / 2);
+        background: root.feedback-ink;
+        visible: self.opacity > 0.001;
+        opacity: !root.enabled ? 0 : root.pressed ? 0.16 : T.desktop && root.has-hover ? 0.065 : 0;
+        animate opacity {
+            duration: !T.motion ? 0ms : root.pressed ? 95ms : 205ms;
+            easing: cubic-bezier(0.2, 0.72, 0.24, 1);
+        }
+    }
+}
+
 export component IconButton inherits Rectangle {
     in property <image> icon;
     in property <length> icon-size: 24px;
@@ -244,19 +265,22 @@ export component IconButton inherits Rectangle {
         width: min(root.width, root.height) - 4px;
         height: self.width;
         border-radius: self.width / 2;
-        background: hit.pressed ? root.tint.with-alpha(0.16) : root.tint.with-alpha(0);
-        animate background { duration: T.motion ? 140ms : 0ms; }
+        background: root.tint;
+        visible: self.opacity > 0.001;
+        opacity: hit.pressed ? 0.18 : T.desktop && hit.has-hover ? 0.10 : 0;
+        animate opacity { duration: !T.motion ? 0ms : hit.pressed ? 95ms : 205ms; easing: cubic-bezier(0.2, 0.72, 0.24, 1); }
     }
     Image {
         source: root.icon;
-        width: root.icon-size * (hit.pressed ? 0.82 : 1);
+        width: root.icon-size * (!T.motion ? 1 : hit.pressed ? 0.89 : T.desktop && hit.has-hover ? 1.05 : 1);
         height: self.width;
-        animate width { duration: T.motion ? 140ms : 0ms; easing: ease-out; }
+        animate width { duration: !T.motion ? 0ms : hit.pressed ? 105ms : 225ms; easing: cubic-bezier(0.2, 0.72, 0.24, 1); }
         colorize: root.tint;
-        animate colorize { duration: T.motion ? 180ms : 0ms; }
+        animate colorize { duration: T.motion ? 230ms : 0ms; easing: ease-in-out; }
     }
     fireworks := HeartBurst { }
     hit := TouchArea {
+        mouse-cursor: pointer;
         pointer-event(e) => { if e.kind == PointerEventKind.down { root.consumed = false; } }
         clicked => { if !root.consumed { if root.heart && !Now.liked { fireworks.pop(); } root.clicked(); } }
     }
@@ -312,7 +336,7 @@ export component Cover inherits Rectangle {
         source: root.source;
         image-fit: cover;
         opacity: root.reveal && root.source.width == 0 ? 0 : 1;
-        animate opacity { duration: T.motion && root.reveal ? 260ms : 0ms; easing: ease-out; }
+        animate opacity { duration: T.motion && root.reveal ? 305ms : 0ms; easing: ease-in-out; }
     }
 }
 
@@ -348,7 +372,7 @@ export component TrackRow inherits Rectangle {
         font-size: 14px;
         overflow: elide;
     }
-    TouchArea {
+    ActionArea {
         clicked => { root.clicked(); }
     }
 }
@@ -372,7 +396,7 @@ export component Sheet inherits Rectangle {
 
         Rectangle {
             background: root.open ? #00000066 : #00000000;
-            animate background { duration: T.motion ? 250ms : 0ms; }
+            animate background { duration: T.motion ? 290ms : 0ms; easing: ease-in-out; }
             TouchArea {
                 clicked => { root.open = false; }
             }
@@ -381,8 +405,8 @@ export component Sheet inherits Rectangle {
             x: (root.width - self.width) / 2;
             y: (root.open ? root.height - self.height : root.height) + root.drag;
             animate y {
-                duration: !T.motion || swipe.swiping ? 0ms : T.full ? 340ms : 190ms;
-                easing: cubic-bezier(0.2, 0.88, 0.26, 1.06);
+                duration: !T.motion || swipe.swiping ? 0ms : T.full ? 380ms : 230ms;
+                easing: cubic-bezier(0.2, 0.72, 0.24, 1);
             }
             width: min(root.width, 520px);
             height: min(root.panel-height, max(0px, root.height - 24px));
@@ -444,7 +468,7 @@ export component QualityOption inherits Rectangle {
         source: Now.icons.check;
         colorize: T.fg;
     }
-    TouchArea {
+    ActionArea {
         clicked => { root.clicked(); }
     }
 }

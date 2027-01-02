@@ -1,5 +1,5 @@
 import { ListView } from "std-widgets.slint";
-import { Now, T, Cover, Pulse } from "common.slint";
+import { ActionArea, Now, T, Cover, Pulse } from "common.slint";
 
 export struct RecentTrack {
     id: string, title: string, artist: string, cover: image,
@@ -21,7 +21,7 @@ export component DesktopRecent inherits Rectangle {
         x: 11px; y: 12px; text: "Недавно слушали"; color: root.ink.with-alpha(0.78);
         font-size: 12px; font-weight: 700;
     }
-    TouchArea {
+    ActionArea {
         x: parent.width - 33px; y: 6px; width: 28px; height: 27px;
         mouse-cursor: pointer;
         accessible-role: button; accessible-label: "Открыть историю";
@@ -42,7 +42,7 @@ export component DesktopRecent inherits Rectangle {
             border-radius: 9px;
             property <bool> current: row.id == Now.track-id;
             background: current ? T.accent.with-alpha(0.13) : hit.has-hover ? root.ink.with-alpha(0.08) : transparent;
-            animate background { duration: T.motion ? 140ms : 0ms; }
+            animate background { duration: T.motion ? 195ms : 0ms; easing: ease-in-out; }
             Cover { x: 8px; width: 32px; height: 32px; radius: 6px; source: row.cover; }
             if current: Rectangle {
                 x: 8px; width: 32px; height: 32px; border-radius: 6px; background: #12111bc4;
@@ -60,7 +60,7 @@ export component DesktopRecent inherits Rectangle {
             accessible-role: button;
             accessible-label: row.title + " · " + row.artist;
             accessible-action-default => { Recent.play(row.id); }
-            hit := TouchArea { mouse-cursor: pointer; clicked => { Recent.play(row.id); } }
+            hit := ActionArea { mouse-cursor: pointer; clicked => { Recent.play(row.id); } }
         }
     }
 }

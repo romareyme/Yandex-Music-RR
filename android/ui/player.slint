@@ -1,6 +1,6 @@
 // Полный плеер, текст, очередь и общая панель мини-плеера.
 
-import { Now, HeartBurst, Pulse, Row, IconButton, SkipIcon, DeviceIcon, CollapseIcon, Cover, TrackRow, T } from "common.slint";
+import { ActionArea, Now, HeartBurst, Pulse, Row, IconButton, SkipIcon, DeviceIcon, CollapseIcon, Cover, TrackRow, T } from "common.slint";
 
 /// Кнопка 72×48 под плеером: повтор, текст, таймер, звук.
 component PillButton inherits Rectangle {
@@ -15,14 +15,14 @@ component PillButton inherits Rectangle {
     background: pill-hit.pressed ? #ffffff38 : root.active ? T.accent.with-alpha(0.17) : #ffffff12;
     border-width: 1px;
     border-color: root.active ? T.accent.with-alpha(0.55) : #ffffff10;
-    animate background, border-color { duration: T.motion ? 180ms : 0ms; }
+    animate background, border-color { duration: T.motion ? 225ms : 0ms; easing: ease-in-out; }
     Image {
         source: root.icon;
         width: root.icon-size;
         height: root.icon-size;
         colorize: root.dim ? #ffffff55 : root.active ? T.accent : #ffffffe0;
     }
-    pill-hit := TouchArea {
+    pill-hit := ActionArea {
         clicked => { root.clicked(); }
     }
 }
@@ -39,7 +39,7 @@ component LyricsLines inherits Rectangle {
     lines := VerticalLayout {
         y: root.anchor - root.target;
         animate y {
-            duration: T.motion ? 450ms : 0ms;
+            duration: T.motion ? 480ms : 0ms;
             easing: ease-in-out;
         }
         width: root.width;
@@ -55,7 +55,7 @@ component LyricsLines inherits Rectangle {
             font-weight: 700;
             font-size: root.font-size;
             color: Now.lyric < 0 || self.active ? #fff : i < Now.lyric && !root.show-past ? #ffffff00 : #ffffff40;
-            animate color { duration: T.motion ? 300ms : 0ms; }
+            animate color { duration: T.motion ? 340ms : 0ms; easing: ease-in-out; }
             init => {
                 if self.active {
                     root.target = self.y;
@@ -102,7 +102,7 @@ export component MiniPlayer inherits Rectangle {
         clip: true;
         Rectangle {
             x: swipe.shift;
-            animate x { duration: swipe.pressed || !T.motion ? 0ms : 200ms; easing: ease-out; }
+            animate x { duration: swipe.pressed || !T.motion ? 0ms : 245ms; easing: cubic-bezier(0.2, 0.72, 0.24, 1); }
             width: parent.width;
             height: parent.height;
             Cover {
@@ -134,7 +134,7 @@ export component MiniPlayer inherits Rectangle {
             }
         }
     }
-    swipe := TouchArea {
+    swipe := ActionArea {
         property <length> dx: self.mouse-x - self.pressed-x;
         property <length> dy: self.mouse-y - self.pressed-y;
         property <length> shift: self.pressed && abs(dx) > abs(dy) ? dx : 0px;
@@ -194,7 +194,7 @@ export component Player inherits Rectangle {
 
     property <color> tone: T.oled ? #000 : T.style == 2 ? #17171e : Now.bg;
     property <float> compact: T.art == 0 ? 0.77 : T.art == 2 ? 1.06 : 1;
-    animate tone { duration: T.motion ? 540ms : 0ms; easing: ease-in-out; }
+    animate tone { duration: T.motion ? 570ms : 0ms; easing: ease-in-out; }
     property <bool> lyrics-ready: Now.has-lyrics && Now.has-track;
     changed lyrics-ready => {
         if !root.lyrics-ready { root.lyrics-full = false; }
@@ -212,7 +212,7 @@ export component Player inherits Rectangle {
     property <bool> docked-queue: T.desktop && root.queue-open && root.width >= 980px;
     property <length> queue-width: root.docked-queue ? clamp(root.width * 0.30, 305px, 390px) : root.width;
     property <length> player-width: root.width - (root.docked-queue ? root.queue-width : 0px);
-    animate player-width { duration: T.motion ? 200ms : 0ms; easing: ease-out; }
+    animate player-width { duration: T.motion ? 245ms : 0ms; easing: cubic-bezier(0.2, 0.72, 0.24, 1); }
     property <bool> split: T.desktop ? root.player-width >= 650px : root.width >= 560px && root.width > root.height;
     property <length> body-width: min(root.player-width, root.split ? 1040px : 600px);
     property <length> w: root.body-width - 2 * root.side;
@@ -251,14 +251,14 @@ export component Player inherits Rectangle {
 
     y: root.open ? root.drag : root.height;
     animate y {
-        duration: root.dragging || !T.motion ? 0ms : 320ms;
-        easing: ease-out;
+        duration: root.dragging || !T.motion ? 0ms : 360ms;
+        easing: cubic-bezier(0.2, 0.72, 0.24, 1);
     }
     visible: self.y < root.height - 1px;
     background: T.oled ? #000 : @linear-gradient(180deg, root.tone 12%, #171622 68%, #101017 100%);
     if !T.oled && T.style == 0: Rectangle {
         opacity: Now.atmosphere.width > 0 ? 1 : 0;
-        animate opacity { duration: T.motion ? 420ms : 0ms; }
+        animate opacity { duration: T.motion ? 460ms : 0ms; easing: ease-in-out; }
         Image { width: parent.width; height: parent.height; source: Now.atmosphere; image-fit: cover; }
         background: root.tone;
         Rectangle { background: @linear-gradient(180deg,#0b0a1966 0%, #0c0b17bf 55%, #101017f7 100%); }
@@ -316,9 +316,9 @@ export component Player inherits Rectangle {
                 }
                 if !Now.lyrics-mode || !Now.has-lyrics: Cover {
                     property <length> inset: Now.playing ? 0px : root.art-size * 0.036;
-                    animate inset { duration: T.motion ? 330ms : 0ms; easing: ease-out; }
+                    animate inset { duration: T.motion ? 370ms : 0ms; easing: cubic-bezier(0.2, 0.72, 0.24, 1); }
                     property <length> offset: flip.shift;
-                    animate offset { duration: flip.swiping || !T.motion ? 0ms : 240ms; easing: ease-out; }
+                    animate offset { duration: flip.swiping || !T.motion ? 0ms : 285ms; easing: cubic-bezier(0.2, 0.72, 0.24, 1); }
                     x: root.art-x + self.offset + self.inset;
                     y: root.art-y + self.inset;
                     width: root.art-size - self.inset * 2;
@@ -331,7 +331,7 @@ export component Player inherits Rectangle {
                         width: parent.width; height: parent.height;
                         image-fit: cover; source: Now.previous-cover;
                         opacity: !root.waiting || Now.cover.width > 0 || Now.cover-big.width > 0 ? 0 : 1;
-                        animate opacity { duration: T.full && (Now.cover.width > 0 || Now.cover-big.width > 0) ? 320ms : 0ms; }
+                        animate opacity { duration: T.full && (Now.cover.width > 0 || Now.cover-big.width > 0) ? 360ms : 0ms; easing: ease-in-out; }
                     }
                     if Now.cover-big.width == 0 && Now.cover.width == 0 && !root.waiting: Rectangle {
                         background: @linear-gradient(145deg, #ffffff1a, #10101766);
@@ -383,7 +383,7 @@ export component Player inherits Rectangle {
                     font-size: 32px;
                     gap: 24px;
                 }
-                TouchArea {
+                ActionArea {
                     clicked => { root.lyrics-full = true; }
                 }
                 IconButton {
@@ -420,7 +420,7 @@ export component Player inherits Rectangle {
                     radius: 26px;
                     source: Now.avatar;
                 }
-                if controls.show-avatar: TouchArea {
+                if controls.show-avatar: ActionArea {
                     x: 28.2px;
                     y: 24.2px;
                     width: 52px;
@@ -430,7 +430,7 @@ export component Player inherits Rectangle {
                         Now.open-artist(-1);
                     }
                 }
-                TouchArea {
+                ActionArea {
                     x: controls.indent;
                     y: 25px;
                     width: controls.text-width;
@@ -440,7 +440,7 @@ export component Player inherits Rectangle {
                         Now.open-album();
                     }
                 }
-                TouchArea {
+                ActionArea {
                     x: controls.indent;
                     y: 51px;
                     width: controls.text-width;
@@ -459,7 +459,8 @@ export component Player inherits Rectangle {
                         property <length> excess: max(0px, self.preferred-width - parent.width);
                         property <bool> scroll: self.excess > 1px && root.open && T.full && !root.mini && !root.queue-open && !root.lyrics-full;
                         property <float> phase: self.scroll ? mod(animation-tick() / (2s + self.excess / 38px * 1s), 2) : 0;
-                        x: -self.excess * clamp((1 - abs(self.phase - 1)) * 1.35 - 0.175, 0, 1);
+                        property <float> travel: clamp((1 - abs(self.phase - 1)) * 1.35 - 0.175, 0, 1);
+                        x: -self.excess * (1 - cos(self.travel * 180deg)) / 2;
                         width: self.scroll ? self.preferred-width : parent.width;
                         text: controls.caption;
                         color: #fff;
@@ -517,14 +518,14 @@ export component Player inherits Rectangle {
                         height: (seek.pressed ? 8px : 4px) + (Now.levels.length == 64 ? Now.levels[i] : 0) * 18px;
                         border-radius: 1.5px;
                         background: i / 64 < seek.shown ? T.accent : #ffffff50;
-                        animate height { duration: T.motion ? 140ms : 0ms; }
+                        animate height { duration: T.motion ? 195ms : 0ms; easing: cubic-bezier(0.2, 0.72, 0.24, 1); }
                     }
                     Rectangle {
                         x: parent.width * seek.shown - self.width / 2;
                         y: 20px - self.height / 2;
                         width: seek.pressed ? 18px : 10px;
                         height: self.width;
-                        animate width { duration: T.motion ? 150ms : 0ms; easing: ease-out; }
+                        animate width { duration: T.motion ? 205ms : 0ms; easing: cubic-bezier(0.2, 0.72, 0.24, 1); }
                         border-radius: self.width / 2;
                         background: T.accent;
                     }
@@ -565,7 +566,7 @@ export component Player inherits Rectangle {
                     tint: #ffffffcc;
                     clicked => { Now.dislike(); }
                 }
-                TouchArea {
+                ActionArea {
                     x: controls.width * 0.30 - 24px;
                     y: 154px;
                     width: 48px;
@@ -591,7 +592,7 @@ export component Player inherits Rectangle {
                     tint: #191719;
                     clicked => { Now.play-pause(); }
                 }
-                TouchArea {
+                ActionArea {
                     x: controls.width * 0.70 - 24px;
                     y: 154px;
                     width: 48px;
@@ -634,7 +635,7 @@ export component Player inherits Rectangle {
                             vertical-alignment: center;
                         }
                     }
-                    TouchArea { clicked => { root.open-timer(); } }
+                    ActionArea { clicked => { root.open-timer(); } }
                 }
                 PillButton {
                     x: root.side;
@@ -712,7 +713,7 @@ export component Player inherits Rectangle {
                     source: Now.icons.play-small;
                     colorize: #fff;
                 }
-                TouchArea {
+                ActionArea {
                     clicked => { Now.track-wave(); }
                 }
             }
@@ -738,7 +739,7 @@ export component Player inherits Rectangle {
                         source: card.photo;
                         image-fit: cover;
                     }
-                    TouchArea {
+                    ActionArea {
                         clicked => {
                             root.open = false;
                             Now.open-artist(i);
@@ -793,7 +794,7 @@ export component Player inherits Rectangle {
                             source: card.liked ? Now.icons.liked : Now.icons.like;
                             colorize: card.liked ? T.accent : #fff;
                         }
-                        TouchArea {
+                        ActionArea {
                             clicked => { Now.like-artist(i); }
                         }
                     }
@@ -828,7 +829,7 @@ export component Player inherits Rectangle {
                 clicked => { Now.play-similar(i); }
             }
 
-            if root.playlist-preview > 0: TouchArea {
+            if root.playlist-preview > 0: ActionArea {
                 x: root.side;
                 y: root.playlists-y;
                 width: body.width - 2 * root.side;
@@ -964,7 +965,7 @@ export component Player inherits Rectangle {
             border-radius: 24px;
             background: #ffffff1a;
             CollapseIcon { }
-            TouchArea {
+            ActionArea {
                 clicked => { root.lyrics-full = false; }
             }
         }
@@ -1070,7 +1071,7 @@ export component Player inherits Rectangle {
                     font-size: 14px;
                     overflow: elide;
                 }
-                TouchArea {
+                ActionArea {
                     clicked => {
                         Now.jump(i);
                         if !root.docked-queue { root.queue-open = false; }
@@ -1115,7 +1116,7 @@ export component Player inherits Rectangle {
         horizontal-alignment: center;
     }
     // Название альбома или плейлиста в шапке открывает его.
-    TouchArea {
+    ActionArea {
         x: 56px;
         y: root.header-y;
         enabled: !root.queue-open;
@@ -1132,7 +1133,7 @@ export component Player inherits Rectangle {
         width: 48px;
         height: 48px;
         DeviceIcon { }
-        TouchArea {
+        ActionArea {
             clicked => { root.open-devices(); }
         }
     }

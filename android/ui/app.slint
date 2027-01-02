@@ -1,6 +1,6 @@
 // Фон «Моей волны» рисует OpenGL под прозрачным окном.
 
-import { Icons, WheelCard, Row, ArtistCard, DeviceRow, Now, Cover, T, Pulse, IconButton } from "common.slint";
+import { ActionArea, Icons, WheelCard, Row, ArtistCard, DeviceRow, Now, Cover, T, Pulse, IconButton } from "common.slint";
 import { Library, LibraryItem, Organizer } from "library.slint";
 import { DesktopQueue } from "desktop-queue.slint";
 import { DesktopBar } from "desktop-bar.slint";
@@ -36,7 +36,7 @@ component TabIcon inherits Rectangle {
         width: tab-hit.pressed ? 19px : 23px;
         height: self.width;
         colorize: root.selected ? #191719 : root.tint;
-        animate width, colorize { duration: T.motion ? 150ms : 0ms; easing: ease-out; }
+        animate width, colorize { duration: T.motion ? 205ms : 0ms; easing: cubic-bezier(0.2, 0.72, 0.24, 1); }
     }
     Text {
         y: 38px;
@@ -49,7 +49,7 @@ component TabIcon inherits Rectangle {
         horizontal-alignment: center;
         overflow: elide;
     }
-    tab-hit := TouchArea {
+    tab-hit := ActionArea {
         clicked => { root.clicked(); }
     }
 }
@@ -132,14 +132,14 @@ component LoginScreen inherits Rectangle {
                 height: 56px;
                 border-radius: 28px;
                 background: open-ta.pressed ? #edbb26 : T.accent;
-                animate background { duration: T.motion ? 120ms : 0ms; }
+                animate background { duration: T.motion ? 180ms : 0ms; easing: ease-in-out; }
                 Text {
                     text: root.failed ? "Получить новый код" : "Открыть ya.ru/device";
                     color: #191719;
                     font-size: 17px;
                     font-weight: 700;
                 }
-                open-ta := TouchArea {
+                open-ta := ActionArea {
                     clicked => {
                         if root.failed {
                             root.retry();
@@ -154,14 +154,14 @@ component LoginScreen inherits Rectangle {
                 height: 52px;
                 border-radius: 26px;
                 background: copy-ta.pressed ? #ffffff38 : #ffffff1a;
-                animate background { duration: T.motion ? 120ms : 0ms; }
+                animate background { duration: T.motion ? 180ms : 0ms; easing: ease-in-out; }
                 Text {
                     text: root.copied ? "Код скопирован" : "Скопировать код";
                     color: root.copied ? T.accent : #fff;
                     font-size: 16px;
                     font-weight: 500;
                 }
-                copy-ta := TouchArea {
+                copy-ta := ActionArea {
                     clicked => { root.copy-code(); }
                 }
             }
@@ -196,15 +196,15 @@ component EdgeSwipeGuard inherits Window {
         width: root.width;
         height: root.height;
         property <bool> in-bottom: self.pressed-position.y > root.height - root.bottom-edge;
-        handle-swipe-left: self.pressed-position.x > root.width - root.edge || self.in-bottom;
-        handle-swipe-right: self.pressed-position.x < root.edge || self.in-bottom;
-        handle-swipe-up: self.in-bottom;
+        handle-swipe-left: !T.desktop && (self.pressed-position.x > root.width - root.edge || self.in-bottom);
+        handle-swipe-right: !T.desktop && (self.pressed-position.x < root.edge || self.in-bottom);
+        handle-swipe-up: !T.desktop && self.in-bottom;
         @children
     }
 }
 
 export component App inherits EdgeSwipeGuard {
-    background: T.desktop ? #101017 : transparent;
+    background: T.desktop ? T.bg : transparent;
     title: "Яндекс Музыка RR";
     min-width: T.desktop ? 520px : 0px;
     min-height: T.desktop ? 460px : 0px;
@@ -220,19 +220,19 @@ export component App inherits EdgeSwipeGuard {
     out property <bool> wave-moving: T.motion && Prof.wave-motion && root.logged-in && !Pages.shown && !player.open;
     out property <bool> wave-visible: !root.logged-in || (!Pages.shown && !player.open);
     // Светлый фон под системными панелями только у страниц: волна, плеер и вход тёмные.
-    out property <bool> light-bars: !T.dark && root.logged-in && Pages.shown && !player.open && !Pages.viewer-open;
+    out property <bool> light-bars: !T.dark && root.logged-in && (T.desktop || Pages.shown) && !player.open && !Pages.viewer-open;
     callback light-bars-changed(bool);
     changed light-bars => { root.light-bars-changed(self.light-bars); }
     out property <length> wave-shift: root.wide-wave ? root.rail-width + min(600px, (root.width - root.rail-width) * 0.52) / 2 - root.width / 2 : 0px;
     property <length> rail-width: root.rail ? (T.desktop ? 224px : 88px) : 0px;
     // Вкладки 64 dp и системная навигация под ними: полоска жестов или три кнопки (#96).
     property <length> nav-height: (root.rail ? 0px : 64px) + root.safe-area-insets.bottom;
-    property <length> player-bar-height: T.desktop && Pages.shown && Now.has-track && !Pages.viewer-open ? 88px : 0px;
+    property <length> player-bar-height: T.desktop && Now.has-track && !Pages.viewer-open ? 88px : 0px;
     out property <bool> queue-sidebar: T.desktop && root.logged-in && Pages.shown && !Pages.viewer-open
         && Prof.screen == 0 && Now.has-track && root.width >= 1180px && root.desktop-queue-open;
     in-out property <bool> desktop-queue-open;
     property <length> queue-reserve: root.queue-sidebar ? clamp(root.width * 0.235, 265px, 360px) + 10px : 0px;
-    animate queue-reserve { duration: T.motion ? 210ms : 0ms; easing: ease-out; }
+    animate queue-reserve { duration: T.motion ? 260ms : 0ms; easing: cubic-bezier(0.2, 0.72, 0.24, 1); }
     function toggle-queue() {
         if T.desktop && Pages.shown && !player.open && !Pages.viewer-open && Prof.screen == 0 && root.width >= 1180px {
             root.desktop-queue-open = !root.desktop-queue-open;
@@ -376,7 +376,7 @@ export component App inherits EdgeSwipeGuard {
                             stroke-width: 2px;
                             commands: "M5 5l14 14 M19 5L5 19";
                         }
-                        TouchArea {
+                        ActionArea {
                             clicked => { Now.back-to-wave(); }
                         }
                     }
@@ -415,20 +415,20 @@ export component App inherits EdgeSwipeGuard {
                 height: wave.art-size;
                 border-radius: self.width / 2;
                 background: play-ta.pressed ? #f1bb25 : T.accent;
-                animate background { duration: T.motion ? 140ms : 0ms; }
+                animate background { duration: T.motion ? 195ms : 0ms; easing: ease-in-out; }
                 Rectangle {
                     width: parent.width + (play-ta.pressed ? 0px : 16px);
                     height: self.width;
                     border-radius: self.width / 2;
                     border-width: 1.5px;
                     border-color: #ffda4666;
-                    animate width { duration: T.motion ? 210ms : 0ms; easing: ease-out; }
+                    animate width { duration: T.motion ? 260ms : 0ms; easing: cubic-bezier(0.2, 0.72, 0.24, 1); }
                 }
                 Image {
                     source: Now.playing ? root.icons.pause : root.icons.play;
                     width: play-ta.pressed ? 34px : 42px;
                     height: self.width;
-                    animate width { duration: T.motion ? 160ms : 0ms; easing: ease-out; }
+                    animate width { duration: T.motion ? 210ms : 0ms; easing: cubic-bezier(0.2, 0.72, 0.24, 1); }
                     colorize: #000000e6;
                 }
                 Timer {
@@ -436,7 +436,7 @@ export component App inherits EdgeSwipeGuard {
                     interval: 510ms;
                     triggered => { play-ta.held = true; Now.feedback(); Now.timer-open = true; }
                 }
-                play-ta := TouchArea {
+                play-ta := ActionArea {
                     property <bool> held;
                     pointer-event(e) => { if e.kind == PointerEventKind.down { self.held = false; } }
                     clicked => { if !self.held { Now.play-pause(); } }
@@ -457,7 +457,7 @@ export component App inherits EdgeSwipeGuard {
                 // Обложка перекрывает низ фото, на низком экране от него осталась бы одна голова.
                 property <bool> show-portrait: Now.cutout.width > 0 && portrait-height >= wave.art-size * 2;
                 property <length> name-y: show-portrait ? wave.header-y + 62px : max(wave.header-y + 40px, wave.play-y - 80px);
-                TouchArea {
+                ActionArea {
                     y: parent.name-y;
                     height: 64px;
                     clicked => { Now.open-artist(-1); }
@@ -474,7 +474,7 @@ export component App inherits EdgeSwipeGuard {
                     horizontal-alignment: center;
                     vertical-alignment: center;
                 }
-                if playing-wave.show-portrait: TouchArea {
+                if playing-wave.show-portrait: ActionArea {
                     x: (parent.width - self.width) / 2;
                     y: parent.portrait-y;
                     width: min(parent.width - 48px, self.height * 1.12);
@@ -489,7 +489,7 @@ export component App inherits EdgeSwipeGuard {
                     }
                     clicked => { Now.open-artist(-1); }
                 }
-                TouchArea {
+                ActionArea {
                     x: (parent.width - wave.art-size) / 2;
                     y: wave.play-y;
                     width: wave.art-size;
@@ -522,7 +522,7 @@ export component App inherits EdgeSwipeGuard {
                 HorizontalLayout {
                     x: (root.started ? 16px : 56px) + plate-swipe.shift;
                     width: parent.width - 2 * (root.started ? 16px : 56px);
-                    animate x { duration: !T.motion || plate-swipe.swiping ? 0ms : 200ms; }
+                    animate x { duration: !T.motion || plate-swipe.swiping ? 0ms : 245ms; easing: cubic-bezier(0.2, 0.72, 0.24, 1); }
                     alignment: center;
                     spacing: 6px;
                     Text {
@@ -544,7 +544,7 @@ export component App inherits EdgeSwipeGuard {
                 }
                 // Плашку листают вбок, как обложку в плеере: влево следующий трек, вправо предыдущий.
                 // Сдвиг считает сама TouchArea: из SwipeGestureHandler касание доходило до неё тапом (#241).
-                plate-swipe := TouchArea {
+                plate-swipe := ActionArea {
                     property <length> shift: self.pressed && Now.has-track ? self.mouse-x - self.pressed-x : 0px;
                     property <bool> swiping: self.pressed;
                     pointer-event(e) => {
@@ -572,7 +572,7 @@ export component App inherits EdgeSwipeGuard {
                         height: 24px;
                         colorize: Now.liked ? T.accent : #ffffffcc;
                     }
-                    TouchArea {
+                    ActionArea {
                         clicked => { Now.like(); }
                     }
                 }
@@ -617,7 +617,7 @@ export component App inherits EdgeSwipeGuard {
                 height: 24px;
                 colorize: #ffffffe6;
             }
-            TouchArea {
+            ActionArea {
                 clicked => { Pages.open-search(); }
             }
         }
@@ -710,7 +710,7 @@ export component App inherits EdgeSwipeGuard {
                         max-height: 40px * card-box.scale;
                     }
                 }
-                TouchArea {
+                ActionArea {
                     // Волну включает только тап на месте: не тот, которым остановили прокрутку колеса,
                     // и не провёл пальцем вверх-вниз.
                     property <bool> stops-scroll;
@@ -759,11 +759,12 @@ export component App inherits EdgeSwipeGuard {
         width: root.rail ? root.rail-width : root.width;
         height: root.rail ? root.height : root.nav-height;
         y: root.rail ? 0px : root.height - root.nav-height;
-        background: Pages.shown ? (root.rail ? T.card : T.bg) : (root.rail ? #00000052 : #0c0d15bf);
+        background: T.desktop ? T.bg
+            : Pages.shown ? (root.rail ? T.card : T.bg) : (root.rail ? #00000052 : #0c0d15bf);
         if root.rail: Rectangle {
             x: parent.width - 1px;
             width: 1px;
-            background: Pages.shown ? T.line : #ffffff1a;
+            background: T.desktop || Pages.shown ? T.line : #ffffff1a;
         }
         // Полоса жестов под вкладками только забирает касание, вкладку не переключает.
         if !root.rail: TouchArea {
@@ -774,7 +775,7 @@ export component App inherits EdgeSwipeGuard {
         property <int> active: root.tab == 0 ? 2 : root.tab == 3 ? 3 : root.tab - 1;
         if T.desktop && root.rail: Text {
             x: 18px; y: 22px; width: parent.width - 30px;
-            text: "Яндекс Музыка RR"; color: Pages.shown ? T.fg : #fff;
+            text: "Яндекс Музыка RR"; color: T.fg;
             font-size: 15px; font-weight: 700;
         }
         if T.desktop && root.rail: Rectangle {
@@ -782,8 +783,8 @@ export component App inherits EdgeSwipeGuard {
             width: nav.width - 20px; height: 40px;
             border-radius: 12px;
             background: preferences-hit.has-hover ? T.fg.with-alpha(0.10) : transparent;
-            Text { x: 14px; text: "Настройки"; color: Pages.shown ? T.fg : #fff; font-size: 15px; }
-            preferences-hit := TouchArea {
+            Text { x: 14px; text: "Настройки"; color: T.fg; font-size: 15px; }
+            preferences-hit := ActionArea {
                 mouse-cursor: pointer;
                 clicked => { root.tab-clicked(3); Prof.screen = 2; }
             }
@@ -791,7 +792,7 @@ export component App inherits EdgeSwipeGuard {
         if T.desktop && root.rail: DesktopRecent {
             x: 8px; y: 264px; width: nav.width - 16px;
             height: max(0px, nav.height - root.player-bar-height - self.y - 62px);
-            ink: Pages.shown ? T.fg : #fff;
+            ink: T.fg;
             visible: self.height >= 62px;
         }
         if !(T.desktop && root.rail): Rectangle {
@@ -813,15 +814,15 @@ export component App inherits EdgeSwipeGuard {
             visible: T.desktop && root.rail;
             x: 10px; y: 65px + 48px * i; width: nav.width - 20px; height: 42px;
             border-radius: 12px;
-            property <color> ink: Pages.shown ? T.fg : #fff;
+            property <color> ink: T.fg;
             background: root.tab == item.id ? T.accent.with-alpha(0.18) : side-hit.has-hover ? self.ink.with-alpha(0.08) : transparent;
-            animate background { duration: T.motion ? 140ms : 0ms; }
+            animate background { duration: T.motion ? 195ms : 0ms; easing: ease-in-out; }
             Image { x: 12px; width: 21px; height: 21px; source: item.icon; colorize: root.tab == item.id ? T.highlight : parent.ink; }
             Text { x: 45px; text: item.label; color: parent.ink; font-size: 15px; font-weight: root.tab == item.id ? 700 : 500; }
             accessible-role: button;
             accessible-label: item.label;
             accessible-action-default => { Prof.screen = 0; root.tab-clicked(item.id); }
-            side-hit := TouchArea { mouse-cursor: pointer; clicked => { Prof.screen = 0; root.tab-clicked(item.id); } }
+            side-hit := ActionArea { mouse-cursor: pointer; clicked => { Prof.screen = 0; root.tab-clicked(item.id); } }
         }
         for item[i] in nav.items: TabIcon {
             visible: !(T.desktop && root.rail);
@@ -833,7 +834,7 @@ export component App inherits EdgeSwipeGuard {
             label: item.label;
             rail: root.rail;
             selected: root.tab == item.id;
-            tint: Pages.shown ? (self.selected ? T.fg : T.fg.with-alpha(0.55)) : (self.selected ? T.accent : #ffffffc4);
+            tint: T.desktop || Pages.shown ? (self.selected ? T.fg : T.fg.with-alpha(0.55)) : (self.selected ? T.accent : #ffffffc4);
             clicked => {
                 Prof.screen = 0;
                 Now.feedback();
@@ -956,7 +957,7 @@ export component App inherits EdgeSwipeGuard {
         width: min(root.width - 32px, 430px); height: 54px;
         border-radius: 18px; background: #282733;
         Text { x: 16px; text: "Убрано из любимых"; color: #fff; font-size: 15px; }
-        TouchArea { x: parent.width - 98px; width: 98px; Text { text: "Вернуть"; color: T.accent; font-weight: 700; font-size: 15px; } clicked => { Now.undo-like(); } }
+        ActionArea { x: parent.width - 98px; width: 98px; Text { text: "Вернуть"; color: T.accent; font-weight: 700; font-size: 15px; } clicked => { Now.undo-like(); } }
     }
     if Now.toast != "" && !Now.can-undo: Rectangle {
         x: (root.width - self.width) / 2;

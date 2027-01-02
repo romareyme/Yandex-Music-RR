@@ -430,6 +430,36 @@ fn main() {
     let prior = play.get();
     tap(&app, 600., 723.);
     assert_eq!(play.get(), prior + 1, "Кнопка воспроизведения на нижней панели");
+    let pointer = |x, y| slint::LogicalPosition::new(x, y);
+    let move_pointer = |position| app.window().dispatch_event(WindowEvent::PointerMoved { position });
+    let sample = |x: usize, y: usize| {
+        platform::update_timers_and_animations();
+        let frame = app.window().take_snapshot().unwrap();
+        let i = (y * frame.width() as usize + x) * 4;
+        <[u8; 4]>::try_from(&frame.as_bytes()[i..i + 4]).unwrap()
+    };
+    palette.set_animation(2);
+    palette.set_system_motion(true);
+    for (position, x, y) in [(pointer(110., 134.), 192, 126), (pointer(600., 711.), 584, 711)] {
+        move_pointer(pointer(1180., 686.));
+        let idle = sample(x, y);
+        move_pointer(position);
+        let _ = sample(x, y);
+        std::thread::sleep(Duration::from_millis(55));
+        let entering = sample(x, y);
+        std::thread::sleep(Duration::from_millis(250));
+        let hovered = sample(x, y);
+        assert_ne!(idle, entering, "Кнопка подсвечивается при наведении");
+        assert_ne!(entering, hovered, "Подсветка проходит через промежуточный кадр");
+    }
+    palette.set_system_motion(false);
+    move_pointer(pointer(1180., 686.));
+    move_pointer(pointer(110., 134.));
+    let still = sample(192, 126);
+    std::thread::sleep(Duration::from_millis(110));
+    assert_eq!(still, sample(192, 126), "В режиме уменьшенного движения подсветка сразу принимает конечное состояние");
+    move_pointer(pointer(1180., 686.));
+    palette.set_system_motion(true);
     let position = slint::LogicalPosition::new(380., 276.);
     let button = PointerEventButton::Right;
     let (context, on_context) = counter();
@@ -479,6 +509,9 @@ fn main() {
     assert_eq!(play.get(), previous + 1, "Пробел запускает или ставит на паузу");
     pages.set_page(overview_model);
     snap(&app, "desktop-overview");
+    let home_frame = app.window().take_snapshot().unwrap();
+    let desktop_sidebar_pixel = home_frame.as_bytes()[20..24].to_vec();
+    assert_eq!(desktop_sidebar_pixel.as_slice(), &home_frame.as_bytes()[1200..1204], "Панель и главная используют один фон");
     app.set_desktop_queue_open(true);
     snap(&app, "desktop-layout");
     app.set_desktop_queue_open(false);
@@ -504,6 +537,12 @@ fn main() {
         ("Открытия", "Новая музыка", [72, 152, 141]),
         ("Спокойствие", "Настроение", [81, 132, 150]),
         ("Больше энергии", "Настроение", [181, 85, 140]),
+        ("Снова в дороге", "Настроение", [146, 111, 172]),
+        ("Лёгкое утро", "Персональный микс", [148, 127, 75]),
+        ("После полуночи", "Настроение", [79, 107, 163]),
+        ("Любимые треки", "Персональный микс", [174, 77, 103]),
+        ("Новые имена", "Новая музыка", [75, 135, 101]),
+        ("Звуки города", "В стиле артиста", [117, 93, 158]),
     ];
     let wave_cards = wave_titles.iter().enumerate().map(|(i, (name, description, [r, g, b]))| WheelCard {
         name: (*name).into(), description: (*description).into(),
@@ -519,6 +558,9 @@ fn main() {
         RecentTrack { id: "older-test".into(), title: "Вечерний свет".into(), artist: "Север".into(), cover: covers[1].clone() },
     ])));
     snap(&app, "desktop-wave");
+    let wave_background = app.window().take_snapshot().unwrap();
+    assert_eq!(&wave_background.as_bytes()[20..24], desktop_sidebar_pixel.as_slice(), "Фон панели совпадает на главной и на волне");
+    assert_eq!(&wave_background.as_bytes()[20..24], &wave_background.as_bytes()[1200..1204], "Панель совпадает с фоном волны в тёмной теме");
     let (replayed, on_replay) = counter();
     app.global::<Recent>().on_play(move |id| {
         if id == "older-test" { on_replay(); }
@@ -527,7 +569,7 @@ fn main() {
     assert_eq!(replayed.get(), 1, "Трек можно открыть из истории сбоку");
     let played = play.get();
     tap(&app, 600., 723.);
-    assert_eq!(play.get(), played, "На волне нет нижнего дубля плеера");
+    assert_eq!(play.get(), played + 1, "На волне работает обычный нижний плеер");
     let wave_frame = app.window().take_snapshot().unwrap();
     std::thread::sleep(Duration::from_millis(170));
     platform::update_timers_and_animations();
@@ -539,22 +581,50 @@ fn main() {
     platform::update_timers_and_animations();
     let next_frame = app.window().take_snapshot().unwrap();
     assert!(wave_frame.as_bytes() == next_frame.as_bytes(), "Системное отключение движения останавливает эффекты");
-    tap(&app, 536., 612.);
-    assert!((seek.get() - 0.5).abs() < 0.02, "Клик по шкале капсулы меняет позицию");
-    assert!(!now.get_player_open(), "Перемотка не раскрывает плеер");
+    tap(&app, 600., 756.);
+    assert!((seek.get() - 0.5).abs() < 0.02, "Перемотка в нижнем плеере");
+    assert!(!now.get_player_open(), "Перемотка не раскрывает полный плеер");
     let skipped = next.get();
-    swipe(&app, 445., 612., 201., 0.);
+    swipe(&app, 530., 756., 136., 0.);
     assert!((seek.get() - 0.76).abs() < 0.02, "Перетаскивание меняет позицию");
     assert_eq!(next.get(), skipped, "Перемотка не переключает трек");
-    let before_volume = seek.get();
-    tap(&app, 729., 612.);
-    snap(&app, "desktop-wave-volume");
-    tap(&app, 655., 558.);
-    assert!((volume.get() - 0.5).abs() < 0.02, "Кнопка капсулы открывает работающий регулятор громкости");
-    swipe(&app, 655., 557., 62., 0.);
-    assert!(volume.get() > 0.85, "Громкость меняется перетаскиванием");
-    assert_eq!(seek.get(), before_volume, "Громкость не меняет позицию трека");
-    tap(&app, 729., 612.);
+    let scroll = |x, y, delta_y| {
+        let position = slint::LogicalPosition::new(x, y);
+        app.window().dispatch_event(WindowEvent::PointerMoved { position });
+        app.window().dispatch_event(WindowEvent::PointerScrolled { position, delta_x: 0., delta_y });
+    };
+    now.set_progress(0.5);
+    scroll(600., 756., 60.);
+    scroll(600., 756., 60.);
+    platform::update_timers_and_animations();
+    std::thread::sleep(Duration::from_millis(170));
+    platform::update_timers_and_animations();
+    assert!((seek.get() - (0.5 + 10. / 243.)).abs() < 0.008, "Быстрая прокрутка суммирует шаги перемотки");
+    assert_eq!(next.get(), skipped, "Колёсико не меняет трек");
+
+    let new_seek = seek.get();
+    now.set_volume(0.5);
+    scroll(1094., 736., 60.);
+    assert!((volume.get() - 0.55).abs() < 0.005, "Колёсико над динамиком повышает громкость");
+    scroll(1148., 736., -60.);
+    assert!((volume.get() - 0.5).abs() < 0.005, "Колёсико над ползунком снижает громкость");
+    assert_eq!(seek.get(), new_seek, "Громкость не запускает перемотку");
+    tap(&app, 1094., 736.);
+    tap(&app, 1136., 667.);
+    assert!((volume.get() - 0.75).abs() < 0.02, "Ползунок во всплывающей панели меняет громкость");
+    tap(&app, 1094., 736.);
+
+    palette.set_dark(false);
+    snap(&app, "desktop-wave-light");
+    let light = app.window().take_snapshot().unwrap();
+    assert_eq!(&light.as_bytes()[20..24], &light.as_bytes()[1200..1204], "Панель совпадает с фоном волны в светлой теме");
+    let pixel = |x: usize, y: usize| (y * light.width() as usize + x) * 4;
+    for (x, y) in [(7, 9), (234, 84), (847, 75), (813, 710)] {
+        let i = pixel(x, y);
+        assert!(light.as_bytes()[i..i + 3].iter().all(|c| *c > 215),
+            "Светлая тема применяется к боковой панели, фону, подборкам и плееру, точка ({x}, {y})");
+    }
+    palette.set_dark(true);
     let (selected, choose_station) = counter();
     app.on_play_wheel(move |index| { if index == 1 { choose_station(); } });
     tap(&app, 1085., 173.);
@@ -562,8 +632,21 @@ fn main() {
     tap(&app, 536., 305.);
     assert!(now.get_player_open(), "Обложка раскрывает плеер");
     now.set_player_open(false);
+    app.window().set_size(slint::PhysicalSize::new(1920, 1080));
+    snap(&app, "desktop-wave-full-hd");
+    let full = app.window().take_snapshot().unwrap();
+    let pixel = |x: usize, y: usize| (y * full.width() as usize + x) * 4;
+    let background = pixel(235, 120);
+    for (x, y) in [(280, 120), (1880, 935)] {
+        let i = pixel(x, y);
+        assert!(full.as_bytes()[i..i + 3] != full.as_bytes()[background..background + 3],
+            "Панели заполняют широкий экран по ширине и высоте, точка ({x}, {y})");
+    }
     app.window().set_size(slint::PhysicalSize::new(740, 650));
     snap(&app, "desktop-wave-compact");
+    scroll(450., 420., -260.);
+    tap(&app, 550., 310.);
+    assert_eq!(selected.get(), 2, "В узком окне подборки доступны после прокрутки");
     app.window().set_size(slint::PhysicalSize::new(1200, 780));
     app.set_wheel(slint::ModelRc::default());
     app.set_wheel_state(2);

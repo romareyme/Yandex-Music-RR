@@ -1,4 +1,4 @@
-import { Now, T, Cover, Pulse } from "common.slint";
+import { ActionArea, Now, T, Cover, Pulse } from "common.slint";
 import { DesktopRecent } from "desktop-recent.slint";
 
 export component DesktopQueue inherits Rectangle {
@@ -15,9 +15,9 @@ export component DesktopQueue inherits Rectangle {
         border-radius: 11px;
         background: root.recent == (i == 1) ? T.highlight.with-alpha(0.20) : switch-hit.has-hover ? T.fg.with-alpha(0.08) : transparent;
         Text { text: label; color: T.fg; font-size: 13px; font-weight: 650; }
-        switch-hit := TouchArea { mouse-cursor: pointer; clicked => { root.recent = i == 1; } }
+        switch-hit := ActionArea { mouse-cursor: pointer; clicked => { root.recent = i == 1; } }
     }
-    TouchArea {
+    ActionArea {
         x: parent.width - 39px; y: 10px; width: 34px; height: 36px;
         mouse-cursor: pointer;
         accessible-role: button; accessible-label: "Закрыть панель"; accessible-action-default => { root.close(); }
@@ -57,13 +57,13 @@ export component DesktopQueue inherits Rectangle {
         for row[i] in Now.queue: Rectangle {
             y: 171px + i * 55px; height: 55px;
             background: hit.has-hover ? T.fg.with-alpha(0.07) : transparent;
-            animate background { duration: T.motion ? 130ms : 0ms; }
+            animate background { duration: T.motion ? 185ms : 0ms; easing: ease-in-out; }
             Cover { x: 13px; width: 38px; height: 38px; radius: 7px; source: row.cover; }
             Text { x: 62px; y: 9px; width: parent.width - 75px; text: row.title; overflow: elide; color: T.fg; font-size: 14px; }
             Text { x: 62px; y: 29px; width: parent.width - 75px; text: row.subtitle; overflow: elide; color: T.fg.with-alpha(0.65); font-size: 12px; }
             accessible-role: button; accessible-label: row.title;
             accessible-action-default => { Now.jump(i); }
-            hit := TouchArea { mouse-cursor: pointer; clicked => { Now.jump(i); } }
+            hit := ActionArea { mouse-cursor: pointer; clicked => { Now.jump(i); } }
         }
     }
 }
