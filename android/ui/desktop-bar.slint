@@ -73,6 +73,7 @@ export component DesktopSlider inherits Rectangle {
 export component DesktopBar inherits Rectangle {
     callback expanded();
     callback queue();
+    in property <bool> queue-active;
     background: T.dark ? #181822 : #faf8fc;
     Rectangle { y: 0; height: 1px; background: T.fg.with-alpha(0.12); }
     property <bool> roomy: root.width >= 810px;
@@ -131,7 +132,7 @@ export component DesktopBar inherits Rectangle {
     }
     IconButton {
         x: root.width - (root.roomy ? 160px : 50px); width: 40px;
-        icon: Now.icons.queue; tint: T.fg; label: "Очередь"; clicked => { root.queue(); }
+        icon: Now.icons.queue; tint: root.queue-active ? T.highlight : T.fg; label: "Очередь"; clicked => { root.queue(); }
     }
     if root.roomy: Image {
         x: root.width - 114px; width: 19px; height: 19px;

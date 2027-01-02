@@ -2,6 +2,7 @@
 
 import { Icons, WheelCard, Row, ArtistCard, DeviceRow, Now, Cover, T, Pulse, IconButton } from "common.slint";
 import { Library, LibraryItem, Organizer } from "library.slint";
+import { DesktopQueue } from "desktop-queue.slint";
 import { DesktopBar } from "desktop-bar.slint";
 import { Recent, RecentTrack, DesktopRecent } from "desktop-recent.slint";
 import { DesktopWave } from "desktop-wave.slint";
@@ -227,6 +228,19 @@ export component App inherits EdgeSwipeGuard {
     // Вкладки 64 dp и системная навигация под ними: полоска жестов или три кнопки (#96).
     property <length> nav-height: (root.rail ? 0px : 64px) + root.safe-area-insets.bottom;
     property <length> player-bar-height: T.desktop && Pages.shown && Now.has-track && !Pages.viewer-open ? 88px : 0px;
+    out property <bool> queue-sidebar: T.desktop && root.logged-in && Pages.shown && !Pages.viewer-open
+        && Prof.screen == 0 && Now.has-track && root.width >= 1180px && root.desktop-queue-open;
+    in-out property <bool> desktop-queue-open;
+    property <length> queue-reserve: root.queue-sidebar ? clamp(root.width * 0.235, 265px, 360px) + 10px : 0px;
+    animate queue-reserve { duration: T.motion ? 210ms : 0ms; easing: ease-out; }
+    function toggle-queue() {
+        if T.desktop && Pages.shown && !player.open && !Pages.viewer-open && Prof.screen == 0 && root.width >= 1180px {
+            root.desktop-queue-open = !root.desktop-queue-open;
+        } else {
+            player.open = true;
+            player.queue-open = !player.queue-open;
+        }
+    }
     property <length> page-bottom: root.nav-height + (T.desktop ? root.player-bar-height + 14px : Now.has-track ? 84px : 16px);
     in property <string> login-code;
     in property <string> login-hint;
@@ -718,7 +732,7 @@ export component App inherits EdgeSwipeGuard {
 
     if root.logged-in && Pages.shown: PageView {
         x: Pages.viewer-open ? 0px : root.rail-width;
-        width: root.width - self.x;
+        width: root.width - self.x - (Pages.viewer-open ? 0px : root.queue-reserve);
         height: root.height;
         icons: root.icons;
         bottom: root.page-bottom;
@@ -828,15 +842,23 @@ export component App inherits EdgeSwipeGuard {
         }
     }
 
+    if root.queue-sidebar: DesktopQueue {
+        x: root.width - root.queue-reserve + 4px; y: 9px;
+        width: max(0px, root.queue-reserve - 13px);
+        height: root.height - root.nav-height - root.player-bar-height - 18px;
+        close => { root.desktop-queue-open = false; }
+    }
+
     if T.desktop && root.logged-in && root.player-bar-height > 0px: DesktopBar {
         x: 0; y: root.height - root.nav-height - self.height;
         height: root.player-bar-height;
         expanded => { player.open = true; }
-        queue => { player.open = true; player.queue-open = true; }
+        queue-active: root.queue-sidebar;
+        queue => { root.toggle-queue(); }
     }
 
     changed logged-in => {
-        if !root.logged-in { player.open = false; }
+        if !root.logged-in { player.open = false; root.desktop-queue-open = false; }
     }
 
     // Плеер, листнутый до верха, тянут пальцем вниз, чтобы свернуть.
@@ -963,7 +985,7 @@ export component App inherits EdgeSwipeGuard {
                     player.open = false; Prof.screen = 0; root.tab-clicked(2); return accept;
                 }
                 if e.text == "q" || e.text == "Q" {
-                    player.open = true; player.queue-open = !player.queue-open; return accept;
+                    root.toggle-queue(); return accept;
                 }
                 if e.text == Key.LeftArrow { Now.prev(); return accept; }
                 if e.text == Key.RightArrow { Now.next(); return accept; }
@@ -1006,6 +1028,8 @@ export component App inherits EdgeSwipeGuard {
                 player.open = false;
             } else if Prof.screen > 0 {
                 Prof.back();
+            } else if root.queue-sidebar {
+                root.desktop-queue-open = false;
             } else if Pages.shown {
                 Pages.back();
             } else {

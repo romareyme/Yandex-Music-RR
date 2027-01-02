@@ -1,0 +1,69 @@
+import { Now, T, Cover, Pulse } from "common.slint";
+import { DesktopRecent } from "desktop-recent.slint";
+
+export component DesktopQueue inherits Rectangle {
+    callback close();
+    private property <bool> recent;
+    clip: true;
+    border-radius: 15px;
+    background: T.card;
+    border-width: 1px;
+    border-color: T.line;
+
+    for label[i] in ["Очередь", "Недавние"]: Rectangle {
+        x: 10px + i * 95px; y: 12px; width: 91px; height: 32px;
+        border-radius: 11px;
+        background: root.recent == (i == 1) ? T.highlight.with-alpha(0.20) : switch-hit.has-hover ? T.fg.with-alpha(0.08) : transparent;
+        Text { text: label; color: T.fg; font-size: 13px; font-weight: 650; }
+        switch-hit := TouchArea { mouse-cursor: pointer; clicked => { root.recent = i == 1; } }
+    }
+    TouchArea {
+        x: parent.width - 39px; y: 10px; width: 34px; height: 36px;
+        mouse-cursor: pointer;
+        accessible-role: button; accessible-label: "Закрыть панель"; accessible-action-default => { root.close(); }
+        Text { text: "×"; color: T.fg; font-size: 23px; }
+        clicked => { root.close(); }
+    }
+    if root.recent: DesktopRecent {
+        x: 6px; y: 55px; width: parent.width - 12px; height: parent.height - self.y;
+        ink: T.fg;
+    }
+    if !root.recent: Flickable {
+        y: 59px; height: parent.height - self.y;
+        content-width: self.width;
+        content-height: max(self.height, 171px + max(48px, Now.queue.length * 55px));
+        mouse-drag-pan-enabled: true;
+        Rectangle {
+            y: 0px; height: 55px;
+            Text { x: 13px; y: 0px; width: parent.width - 26px; text: "Источник"; color: T.fg.with-alpha(0.60); font-size: 11px; }
+            Text { x: 13px; y: 19px; width: parent.width - 26px; text: Now.source; color: T.fg; font-size: 15px; font-weight: 650; overflow: elide; }
+        }
+        Rectangle {
+            y: 55px; height: 86px;
+            Text { x: 13px; y: 0px; text: "Сейчас играет"; color: T.fg; font-size: 13px; font-weight: 700; }
+            Cover { x: 13px; y: 25px; width: 43px; height: 43px; radius: 8px; source: Now.cover; }
+            Pulse { x: 24px; y: 36px; running: Now.playing && T.full; }
+            Text { x: 66px; y: 27px; width: parent.width - 79px; text: Now.title; overflow: elide; color: T.highlight; font-size: 14px; font-weight: 700; }
+            Text { x: 66px; y: 48px; width: parent.width - 79px; text: Now.artists; overflow: elide; color: T.fg.with-alpha(0.65); font-size: 12px; }
+        }
+        Rectangle {
+            y: 141px; height: 30px;
+            Text { x: 13px; text: "Далее"; color: T.fg; font-size: 13px; font-weight: 700; }
+        }
+        if Now.queue.length == 0: Rectangle {
+            y: 171px; height: 48px;
+            Text { x: 13px; text: "Очередь пока пуста"; color: T.fg.with-alpha(0.60); font-size: 13px; }
+        }
+        for row[i] in Now.queue: Rectangle {
+            y: 171px + i * 55px; height: 55px;
+            background: hit.has-hover ? T.fg.with-alpha(0.07) : transparent;
+            animate background { duration: T.motion ? 130ms : 0ms; }
+            Cover { x: 13px; width: 38px; height: 38px; radius: 7px; source: row.cover; }
+            Text { x: 62px; y: 9px; width: parent.width - 75px; text: row.title; overflow: elide; color: T.fg; font-size: 14px; }
+            Text { x: 62px; y: 29px; width: parent.width - 75px; text: row.subtitle; overflow: elide; color: T.fg.with-alpha(0.65); font-size: 12px; }
+            accessible-role: button; accessible-label: row.title;
+            accessible-action-default => { Now.jump(i); }
+            hit := TouchArea { mouse-cursor: pointer; clicked => { Now.jump(i); } }
+        }
+    }
+}

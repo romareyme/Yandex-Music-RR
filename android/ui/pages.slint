@@ -822,7 +822,7 @@ component BlockView inherits Rectangle {
         : root.kind == K.chips ? 52px
         : root.kind == K.wave ? 104px
         : root.kind == K.concerts ? root.card-rows * (root.cell * 1.4 + 88px)
-        : root.kind == K.shortcuts ? (T.desktop ? ceil(root.block.cards.length / (root.width >= 680px ? 4 : 2)) * 60px + 12px : 112px)
+        : root.kind == K.shortcuts ? (T.desktop ? ceil(root.block.cards.length / 2) * 62px + 12px : 112px)
         : root.kind == K.link ? 96px
         : root.kind == K.about ? root.about-w * 0.9 + 32px
         : root.kind == K.tiles ? root.pairs * 92px
@@ -1248,12 +1248,12 @@ component BlockView inherits Rectangle {
     }
     if root.kind == K.shortcuts && T.desktop: Rectangle {
         y: root.top; height: root.body;
-        property <int> columns: root.width >= 680px ? 4 : 2;
+        property <int> columns: 2;
         property <length> cell-width: (self.width - 32px - (self.columns - 1) * 10px) / self.columns;
         for c[i] in root.block.cards: Rectangle {
             x: 16px + mod(i, parent.columns) * (parent.cell-width + 10px);
-            y: 7px + floor(i / parent.columns) * 60px;
-            width: parent.cell-width; height: 51px;
+            y: 7px + floor(i / parent.columns) * 62px;
+            width: parent.cell-width; height: 54px;
             border-radius: 12px;
             background: shortcut-hit.has-hover ? c.bg.with-alpha(0.30) : c.bg.with-alpha(0.16);
             border-width: 1px; border-color: shortcut-hit.has-hover ? c.fg.with-alpha(0.60) : T.fg.with-alpha(0.10);
