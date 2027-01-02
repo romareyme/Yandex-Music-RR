@@ -2,6 +2,7 @@ import { Now, T, Cover, IconButton, SkipIcon } from "common.slint";
 export component DesktopSlider inherits Rectangle {
     in property <float> value;
     in property <bool> live;
+    in property <bool> filled-pill;
     in property <string> label;
     in property <bool> enabled: true;
     in property <color> ink: T.fg;
@@ -22,12 +23,22 @@ export component DesktopSlider inherits Rectangle {
     accessible-action-increment => { root.commit(min(1, root.value + root.step)); }
     accessible-action-decrement => { root.commit(max(0, root.value - root.step)); }
 
-    Rectangle {
+    if root.filled-pill: Rectangle {
+        x: 0px;
+        width: root.position * root.width;
+        background: root.ink.with-alpha(0.10);
+    }
+    if root.filled-pill && (drag.has-hover || drag.pressed || key.has-focus): Rectangle {
+        x: clamp(root.position * root.width - 1px, 0px, root.width - 2px);
+        width: 2px; height: parent.height;
+        background: root.accent.with-alpha(0.72);
+    }
+    if !root.filled-pill: Rectangle {
         height: drag.has-hover || drag.pressed ? 6px : 4px; border-radius: 3px; background: root.ink.with-alpha(0.23);
         animate height { duration: T.motion ? 130ms : 0ms; }
         Rectangle { x: 0; width: root.position * parent.width; border-radius: 2px; background: root.accent; }
     }
-    Rectangle {
+    if !root.filled-pill: Rectangle {
         x: clamp(root.position * root.width - self.width / 2, 0px, root.width - self.width);
         width: drag.has-hover || key.has-focus || drag.pressed ? 12px : 8px; height: self.width;
         border-radius: self.width / 2; background: root.accent;

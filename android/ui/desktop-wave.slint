@@ -50,54 +50,91 @@ component StationTile inherits Rectangle {
 }
 
 component WaveCapsule inherits Rectangle {
-    callback expand();
-    height: 66px;
+    in property <bool> active: true;
+    height: 52px;
+    property <bool> volume-open;
     property <int> target-time: floor(seek.preview * Now.duration-seconds);
     property <string> preview-time: floor(root.target-time / 60) + ":" + (mod(root.target-time, 60) < 10 ? "0" : "") + mod(root.target-time, 60);
+    changed active => { if !root.active { root.volume-open = false; } }
 
     IconButton {
-        x: 0px; width: 49px; height: 49px; border-radius: 25px; background: T.accent;
+        x: 0px; width: 52px; height: 52px; border-radius: 26px; background: T.accent;
         icon: Now.playing ? Now.icons.pause : Now.icons.play;
         tint: #1a1721; label: Now.playing ? "Пауза" : "Воспроизвести";
         clicked => { Now.play-pause(); }
         hold-enabled: true; held => { Now.timer-open = true; }
     }
     capsule := Rectangle {
-        x: 58px; width: parent.width - 116px;
-        height: parent.height;
-        border-radius: 28px;
-        background: #1c1a28e8;
-        border-width: 1px; border-color: #ffffff27;
-        TouchArea {
-            x: 18px; y: 3px; height: 30px; width: parent.width - 36px;
-            mouse-cursor: pointer;
-            accessible-role: button; accessible-label: "Открыть плеер";
-            accessible-action-default => { root.expand(); }
-            Text {
-                width: parent.width; text: Now.title; overflow: elide; horizontal-alignment: center;
-                color: parent.has-hover ? T.accent : #fff; font-size: 15px * T.scale; font-weight: 700;
-            }
-            clicked => { root.expand(); }
-        }
-        Text {
-            x: 16px; y: 40px;
-            text: seek.previewing ? root.preview-time : Now.position-text;
-            color: seek.previewing ? T.accent : #ffffffb3; font-size: 11px;
-        }
+        x: 59px; width: parent.width - 118px;
+        height: parent.height; border-radius: 26px; clip: true;
+        background: #14141fd9; border-width: 1px; border-color: #ffffff25;
         seek := DesktopSlider {
-            x: 58px; y: 32px; width: max(0px, parent.width - 116px); height: 29px;
+            width: parent.width; height: parent.height;
+            filled-pill: true;
             value: Now.progress; enabled: Now.duration-seconds > 0;
             ink: #fff; accent: T.accent; label: "Перемотка в «Моей волне»";
-            commit(value) => { Now.seek(value); }
+            commit(value) => { root.volume-open = false; Now.seek(value); }
         }
+        HorizontalLayout {
+            x: 38px; width: parent.width - 76px;
+            alignment: center; spacing: 5px;
+            Text {
+                text: Now.title; overflow: elide;
+                color: #fff; font-size: 15px * T.scale; font-weight: 800; vertical-alignment: center;
+            }
+            if Now.explicit: Image {
+                width: 13px; height: 13px; source: Now.icons.explicit; colorize: #ffffff9b;
+            }
+        }
+        volume-hit := TouchArea {
+            x: parent.width - 37px; width: 33px; height: 40px;
+            mouse-cursor: pointer;
+            accessible-role: button; accessible-label: "Громкость";
+            accessible-action-default => { root.volume-open = !root.volume-open; }
+            Path {
+                width: 17px; height: 17px;
+                viewbox-width: 24; viewbox-height: 24;
+                stroke: root.volume-open || volume-hit.has-hover ? T.accent : #ffffffad;
+                stroke-width: 1.8px; stroke-line-cap: round; stroke-line-join: round;
+                commands: Now.volume == 0
+                    ? "M3 9h4l5-4v14l-5-4H3z M16 9l5 6 M21 9l-5 6"
+                    : "M3 9h4l5-4v14l-5-4H3z M16 9a4 4 0 0 1 0 6 M19 6a8 8 0 0 1 0 12";
+            }
+            clicked => { root.volume-open = !root.volume-open; }
+        }
+    }
+    if seek.previewing && !volume-hit.has-hover && !root.volume-open: Rectangle {
+        width: preview-text.preferred-width + 20px; height: 24px; y: -30px;
+        x: clamp(capsule.x + capsule.width * seek.preview - self.width / 2,
+                 capsule.x, capsule.x + capsule.width - self.width);
+        border-radius: 12px; background: #262432;
+        preview-text := Text { text: root.preview-time + " / " + Now.duration-text; color: #fff; font-size: 11px; }
+    }
+    if root.volume-open: Rectangle {
+        x: capsule.x + capsule.width - self.width; y: -63px; width: 186px; height: 56px;
+        border-radius: 13px; background: #22202e; border-width: 1px; border-color: #ffffff29;
+        TouchArea { }
+        Text { x: 12px; y: 7px; text: "Громкость"; color: #fff; font-size: 12px; }
         Text {
-            x: parent.width - self.width - 16px; y: 40px; text: Now.duration-text;
-            color: #ffffffb3; font-size: 11px;
+            x: parent.width - self.width - 12px; y: 7px; text: round(Now.volume * 100) + "%";
+            color: #ffffffc6; font-size: 12px;
+        }
+        FocusScope {
+            x: 0px; y: 0px; width: parent.width; height: parent.height;
+            capture-key-pressed(e) => {
+                if e.text == Key.Escape { root.volume-open = false; return accept; }
+                reject
+            }
+            DesktopSlider {
+                x: 12px; y: 24px; width: parent.width - 24px; height: 23px;
+                value: Now.volume; live: true; ink: #fff; accent: T.accent; label: "Громкость";
+                commit(value) => { Now.set-volume(value); }
+            }
         }
     }
     IconButton {
-        x: parent.width - self.width; width: 49px; height: 49px; border-radius: 25px;
-        background: #ffffff0f;
+        x: parent.width - self.width; width: 52px; height: 52px; border-radius: 26px;
+        background: #10101b88;
         tint: Now.liked ? T.accent : #fff;
         icon: Now.liked ? Now.icons.liked : Now.icons.like;
         heart: true; label: "Любимые"; clicked => { Now.like(); }
@@ -109,79 +146,94 @@ component WaveStage inherits Rectangle {
     in property <bool> active: true;
     callback expand();
     property <color> light: Now.has-track ? T.sampled : #a88bff;
-    property <length> cover-size: clamp(root.height * 0.235, 84px, 134px);
-    property <length> capsule-y: clamp(root.height * 0.76, 268px, root.height - 81px);
-    property <length> cover-y: root.capsule-y - root.cover-size - 15px;
-    property <bool> portrait: Now.cutout.width > 0 && root.cover-y > 170px;
-    property <bool> moving: root.active && T.full && Now.playing;
-    property <string> artist: Now.artist != "" ? Now.artist : Now.artists;
-    clip: true;
+    property <length> art-size: clamp(min(root.width * 0.54, root.height - 244px), 112px, 262px);
+    property <length> art-center-y: max(root.art-size / 2 + 23px, (root.height - 168px) / 2);
+    property <bool> alive: root.active && T.full && Now.playing;
+    property <image> art: Now.cover-big.width > 0 ? Now.cover-big : Now.cover;
+    property <string> track-id: Now.track-id;
+    property <bool> transitioning;
+    changed track-id => { if T.motion { root.transitioning = true; } }
+    Timer { running: root.transitioning; interval: 35ms; triggered => { root.transitioning = false; } }
 
+    border-radius: 23px;
+    clip: true;
+    background: #191625;
+    border-width: 1px; border-color: #ffffff19;
+    Image {
+        width: parent.width; height: parent.height;
+        source: Now.atmosphere;
+        image-fit: cover;
+        opacity: Now.has-track && Now.atmosphere.width > 0 ? 0.46 : 0;
+        animate opacity { duration: T.motion ? 420ms : 0ms; }
+    }
+    Rectangle { background: @linear-gradient(165deg, #242037a0 0%, #14131d04 38%, #15131f 91%); }
     Rectangle {
-        property <angle> drift: root.animate-background && root.moving ? animation-tick() / 12000ms * 360deg : 0deg;
-        x: (parent.width - self.width) / 2 + sin(self.drift) * 32px;
-        y: root.cover-y + root.cover-size / 2 - self.height / 2;
-        width: min(parent.width * 0.94, 530px); height: self.width;
-        background: @radial-gradient(circle, root.light.with-alpha(0.20) 0%, root.light.with-alpha(0.07) 47%, transparent 76%);
-        animate background { duration: T.motion ? 530ms : 0ms; }
+        property <angle> drift: root.animate-background && T.full ? animation-tick() / 8900ms * 360deg : 0deg;
+        x: (parent.width - self.width) / 2 + sin(self.drift) * 55px;
+        y: root.art-center-y - self.height / 2;
+        width: min(parent.width * 0.88, 470px);
+        height: self.width;
+        background: @radial-gradient(circle, root.light.with-alpha(0.40) 0%, root.light.with-alpha(0.18) 41%, transparent 73%);
+        animate background { duration: T.motion ? 520ms : 0ms; }
     }
+    for i in 3: Rectangle {
+        property <float> phase: root.alive ? mod(animation-tick() / 3000ms + i / 3, 1) : i / 3;
+        width: root.art-size * (1.13 + self.phase * 0.72);
+        height: self.width;
+        y: root.art-center-y - self.height / 2;
+        border-width: 1px; border-radius: self.width / 2;
+        border-color: root.light.with-alpha((1 - self.phase) * (root.alive ? 0.48 : 0.23));
+    }
+
     if Now.has-track: TouchArea {
-        x: 20px; y: root.portrait ? 42px : max(49px, root.cover-y - 78px);
-        width: parent.width - 40px; height: 63px;
-        mouse-cursor: pointer;
-        Text {
-            width: parent.width; horizontal-alignment: center; vertical-alignment: center;
-            text: root.artist; color: #fff; font-size: clamp(parent.width / 11, 24px, 42px) * T.scale;
-            font-weight: 800; overflow: elide;
-        }
-        clicked => { Now.open-artist(-1); }
-    }
-    if Now.has-track && root.portrait: TouchArea {
-        x: (parent.width - self.width) / 2; y: 114px;
-        width: min(parent.width - 32px, 350px);
-        height: max(0px, root.cover-y + root.cover-size / 2 - self.y);
-        mouse-cursor: pointer;
-        Image { width: parent.width; height: parent.height; source: Now.cutout; image-fit: contain; }
-        clicked => { Now.open-artist(-1); }
-    }
-    if Now.has-track: TouchArea {
-        x: (parent.width - self.width) / 2; y: root.cover-y;
-        width: root.cover-size; height: self.width;
+        x: (root.width - self.width) / 2; y: root.art-center-y - self.height / 2;
+        width: root.art-size; height: self.width;
         mouse-cursor: pointer;
         accessible-role: button; accessible-label: "Открыть плеер";
         accessible-action-default => { root.expand(); }
         Cover {
-            property <length> inset: parent.pressed ? 5px : parent.has-hover ? 0px : Now.playing ? 2px : 6px;
+            property <length> inset: parent.pressed ? 7px : root.transitioning ? 12px : parent.has-hover ? 0px : Now.playing ? 2px : 8px;
             width: parent.width - self.inset * 2; height: self.width;
-            radius: 19px; source: Now.cover; reveal: true;
-            animate inset { duration: T.motion ? 230ms : 0ms; easing: ease-out; }
+            radius: 22px; source: root.art; reveal: true;
+            animate inset { duration: T.motion ? 260ms : 0ms; easing: ease-out; }
+            if Now.previous-cover.width > 0: Image {
+                width: parent.width; height: parent.height;
+                source: Now.previous-cover; image-fit: cover;
+                opacity: root.transitioning ? 1 : 0;
+                animate opacity { duration: T.motion && !root.transitioning ? 290ms : 0ms; }
+            }
         }
         clicked => { root.expand(); }
     }
+    if !Now.has-track: Rectangle {
+        width: min(212px, root.art-size); height: self.width;
+        y: root.art-center-y - self.height / 2; border-radius: self.width / 2;
+        background: @linear-gradient(145deg, #ab91ff30 0%, #7260ae18 100%);
+        border-width: 1px; border-color: #d7cbff5c;
+        Image { source: Now.icons.tab-wave; width: 52px; height: 52px; colorize: T.accent; }
+    }
     if Now.has-track && Now.pill != "": Rectangle {
-        x: (parent.width - self.width) / 2; y: 6px; height: 30px;
-        width: min(parent.width - 32px, source-name.preferred-width + 50px);
-        border-radius: 15px; background: #ffffff10;
-        Pulse { x: 8px; running: root.moving; }
-        source-name := Text { x: 35px; width: parent.width - 45px; text: Now.pill; color: #fff; font-size: 12px; overflow: elide; }
+        x: 15px; y: 15px; height: 32px;
+        width: min(parent.width - 30px, source-name.preferred-width + 52px);
+        border-radius: 16px; background: #171422d9;
+        Pulse { x: 8px; width: 20px; running: root.alive; }
+        source-name := Text { x: 36px; width: parent.width - 48px; text: Now.pill; color: #fff; font-size: 12px; overflow: elide; }
     }
     if Now.has-track: WaveCapsule {
-        x: (parent.width - self.width) / 2; y: root.capsule-y;
-        width: min(parent.width - 16px, 545px);
-        expand => { root.expand(); }
+        x: (parent.width - self.width) / 2;
+        y: parent.height - 130px;
+        width: min(parent.width - 34px, 545px);
+        active: root.active;
     }
-
     if !Now.has-track: Rectangle {
-        y: max(12px, root.height / 2 - 119px);
-        height: 218px;
-        Image { y: 12px; source: Now.icons.tab-wave; width: 65px; height: 65px; colorize: T.accent; }
+        y: root.height - 139px; height: 112px;
         Text {
-            y: 101px; width: parent.width - 32px; horizontal-alignment: center;
+            y: 0px; width: parent.width - 32px; horizontal-alignment: center;
             text: Now.status != "" ? Now.status : "Персональный микс";
             overflow: elide; color: #fff; font-size: 23px * T.scale; font-weight: 700;
         }
         Rectangle {
-            y: 156px; width: min(parent.width - 24px, 190px); height: 45px;
+            y: 51px; width: min(parent.width - 24px, 190px); height: 45px;
             border-radius: 22px;
             background: start.has-hover ? T.accent.brighter(0.12) : T.accent;
             animate background { duration: T.motion ? 170ms : 0ms; }

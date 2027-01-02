@@ -443,7 +443,13 @@ fn main() {
     assert_eq!(enqueued.get(), 1, "Кнопка в строке добавляет трек в очередь");
     let volume = Rc::new(Cell::new(-1f32));
     let value = volume.clone();
-    now.on_set_volume(move |v| value.set(v));
+    let ui = app.as_weak();
+    now.on_set_volume(move |v| {
+        value.set(v);
+        if let Some(app) = ui.upgrade() {
+            app.global::<Now>().set_volume(v);
+        }
+    });
     tap(&app, 1148., 735.);
     assert!((volume.get() - 0.5).abs() < 0.01, "Громкость с нижней панели");
     tap(&app, 1060., 735.);
@@ -518,19 +524,28 @@ fn main() {
     platform::update_timers_and_animations();
     let next_frame = app.window().take_snapshot().unwrap();
     assert!(wave_frame.as_bytes() == next_frame.as_bytes(), "Системное отключение движения останавливает эффекты");
-    tap(&app, 536., 605.);
+    tap(&app, 536., 612.);
     assert!((seek.get() - 0.5).abs() < 0.02, "Клик по шкале капсулы меняет позицию");
     assert!(!now.get_player_open(), "Перемотка не раскрывает плеер");
     let skipped = next.get();
-    swipe(&app, 445., 605., 172., 0.);
+    swipe(&app, 445., 612., 201., 0.);
     assert!((seek.get() - 0.76).abs() < 0.02, "Перетаскивание меняет позицию");
     assert_eq!(next.get(), skipped, "Перемотка не переключает трек");
+    let before_volume = seek.get();
+    tap(&app, 729., 612.);
+    snap(&app, "desktop-wave-volume");
+    tap(&app, 655., 558.);
+    assert!((volume.get() - 0.5).abs() < 0.02, "Кнопка капсулы открывает работающий регулятор громкости");
+    swipe(&app, 655., 557., 62., 0.);
+    assert!(volume.get() > 0.85, "Громкость меняется перетаскиванием");
+    assert_eq!(seek.get(), before_volume, "Громкость не меняет позицию трека");
+    tap(&app, 729., 612.);
     let (selected, choose_station) = counter();
     app.on_play_wheel(move |index| { if index == 1 { choose_station(); } });
     tap(&app, 1085., 173.);
     assert_eq!(selected.get(), 1, "Выбор подборки мышью");
-    tap(&app, 460., 574.);
-    assert!(now.get_player_open(), "Заголовок капсулы раскрывает плеер");
+    tap(&app, 536., 305.);
+    assert!(now.get_player_open(), "Обложка раскрывает плеер");
     now.set_player_open(false);
     app.window().set_size(slint::PhysicalSize::new(740, 650));
     snap(&app, "desktop-wave-compact");
