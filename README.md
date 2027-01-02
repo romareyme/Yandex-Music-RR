@@ -2,9 +2,9 @@
 
 Неофициальный клиент Яндекс Музыки для Android. На главной можно продолжить недавний плейлист, открыть любимые треки или запустить «Мою волну». Цвет плеера подстраивается под обложку.
 
-**[Скачать APK 1.4.1 для ARM64](https://github.com/romareyme/yamusic-rs/releases/download/v1.4.1/yamusic-rr-1.4.1-arm64-v8a.apk)** · [Все версии](https://github.com/romareyme/yamusic-rs/releases) · [Что изменилось](https://github.com/romareyme/yamusic-rs/releases/tag/v1.4.1)
+**[Скачать APK 1.4.2 для ARM64](https://github.com/romareyme/yamusic-rs/releases/download/v1.4.2/yamusic-rr-1.4.2-arm64-v8a.apk)** · [Все версии](https://github.com/romareyme/yamusic-rs/releases) · [Что изменилось](https://github.com/romareyme/yamusic-rs/releases/tag/v1.4.2)
 
-Для установки нужен Android 8.0 или новее и процессор ARM64. Сборка сохраняет идентификатор приложения и подпись версий RS 1.2.3 и 1.4.0. Чтобы обновиться, откройте APK на телефоне и выберите «Обновить». Для доступа к релизам войдите в GitHub под аккаунтом с доступом к репозиторию.
+Для установки нужен Android 8.0 или новее и процессор ARM64. Сборка сохраняет идентификатор приложения и подпись версий RS 1.2.3 и 1.4.0. Чтобы обновиться, откройте APK на телефоне и выберите «Обновить».
 
 ## Интерфейс
 
@@ -46,4 +46,4 @@ cargo run --locked --manifest-path android/ui-tests/Cargo.toml
 
 Основан на [SpolzerMod/yamusic-rs](https://github.com/SpolzerMod/yamusic-rs/tree/5324520). [Исходная документация](README.upstream.md) · [Лицензия GPL-3.0](LICENSE)
 
-Версия RR 1.4.1 выпущена для Android. Файл yamusic-rs.exe в корне относится к прежней сборке RS 1.2.3 для Windows.
+Версия RR 1.4.2 выпущена для Android. Файл yamusic-rs.exe в корне относится к прежней сборке RS 1.2.3 для Windows.
