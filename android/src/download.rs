@@ -19,7 +19,11 @@ pub fn start(api: Arc<Api>, folder: &Path, naming: Naming, tracks: Vec<Track>) {
         toast("Разрешите доступ к файлам и нажмите ещё раз");
         return;
     }
-    let Some(music) = sys::music_dir() else {
+    #[cfg(target_os = "android")]
+    let download_dir = sys::music_dir().map(|dir| dir.join("Яндекс Музыка"));
+    #[cfg(not(target_os = "android"))]
+    let download_dir = sys::download_dir();
+    let Some(download_dir) = download_dir else {
         toast("Не нашлась папка «Музыка»");
         return;
     };
@@ -27,9 +31,10 @@ pub fn start(api: Arc<Api>, folder: &Path, naming: Naming, tracks: Vec<Track>) {
         toast("Скачивание уже идёт");
         return;
     }
-    let dir = music.join("Яндекс Музыка").join(folder);
+    let dir = download_dir.join(folder);
     // Lossless качаем, когда в настройках выбрано «Превосходное».
-    let flac = api::QUALITY.load(Ordering::Relaxed) == 0;
+    let flac = api::QUALITY.load(Ordering::Relaxed) == 0
+        || (!cfg!(target_os = "android") && yamusic_core::config::Config::load().download_flac);
     let total = tracks.len();
     toast(if total == 1 { "Скачиваем трек".into() } else { format!("Скачиваем {}", crate::pages::tracks_word(total as u64)) });
     std::thread::spawn(move || {

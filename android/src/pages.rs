@@ -299,7 +299,13 @@ pub fn start(ui: &App, api: Arc<Api>, player: Player) {
             crate::toast("Добавлено в очередь");
         });
     });
-    p.on_open_search(|| push(Key::Search));
+    p.on_open_search(|| {
+        if cfg!(target_os = "android") {
+            push(Key::Search);
+        } else {
+            tab(2);
+        }
+    });
     p.on_card(|b, i| {
         let (b, first) = part(b);
         card(b, first + i as usize);

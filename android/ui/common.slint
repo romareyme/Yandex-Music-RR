@@ -54,6 +54,7 @@ export struct WheelCard {
     cover: image,
     round: bool,
     blob: image,
+    color: color,
 }
 
 /// Строка списка: трек, плейлист.
@@ -89,6 +90,8 @@ export global Now {
     in property <image> previous-cover;
     in property <image> atmosphere;
     in property <[float]> levels;
+    in property <float> volume: 0.6;
+    callback set-volume(float);
     callback feedback();
     in-out property <bool> timer-open;
     callback add-like();
@@ -451,6 +454,9 @@ export global T {
     in property <string> display-font: "YS Display";
     in property <bool> dark;
     in property <bool> system-motion: true;
+    in property <bool> desktop;
+    in property <bool> system-accent-available;
+    in property <color> system-accent: #ffd94c;
     in-out property <int> animation: 2;
     in-out property <int> palette;
     in-out property <int> art: 1;
@@ -466,7 +472,7 @@ export global T {
     out property <bool> full: root.motion && root.animation == 2 && Now.foreground;
     out property <float> scale: [0.92, 1, 1.10][root.type-size];
     in property <color> sampled: #ffda46;
-    out property <color> accent: root.palette == 5 ? root.sampled : [#ffda46,#ff97ba,#a5b1ff,#68e5bd,#ffac72][min(4,root.palette)];
+    out property <color> accent: root.palette == 6 && root.system-accent-available ? root.system-accent.mix(#ffffff, 0.30) : root.palette == 5 ? root.sampled : [#ffda46,#ff97ba,#a5b1ff,#68e5bd,#ffac72][min(4,root.palette)];
     out property <color> highlight: root.dark ? root.accent : root.accent.darker(0.85);
     callback save();
     // Высота статус-бара: окно лежит под ним.

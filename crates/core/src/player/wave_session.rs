@@ -792,7 +792,6 @@ mod tests {
 }
 
 /// Локальная позиция пригодится, если Ynison не вернул очередь после перезапуска.
-#[cfg(target_os = "android")]
 pub(super) fn with_checkpoint(api: &Api, uid: &str, remote: Res<Option<Resume>>) -> Res<Option<Resume>> {
     if matches!(remote, Ok(Some(_))) { return remote; }
     let path = crate::config::dir().join("last-track.json");

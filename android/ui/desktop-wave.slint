@@ -1,0 +1,280 @@
+import { Now, T, Cover, IconButton, WheelCard, Pulse } from "common.slint";
+import { DesktopSlider } from "desktop-bar.slint";
+
+component StationTile inherits Rectangle {
+    in property <WheelCard> station;
+    in property <bool> active;
+    callback select();
+    property <color> tint: root.station.color.alpha > 0 ? root.station.color : #564172;
+    border-radius: 16px;
+    clip: true;
+    border-width: 1px;
+    border-color: root.active ? T.accent.with-alpha(0.70) : #ffffff18;
+    background: @linear-gradient(140deg, shade 0%, #171622 81%);
+    property <color> shade: hit.has-hover || root.active ? root.tint.mix(#1a1824, 0.30) : root.tint.mix(#1a1824, 0.62);
+    animate shade, border-color { duration: T.motion ? 180ms : 0ms; }
+
+    Rectangle {
+        x: 12px; y: hit.pressed ? 14px : hit.has-hover ? 10px : 12px;
+        width: 42px; height: 42px;
+        border-radius: root.station.round ? 21px : 11px;
+        background: #ffffff19;
+        clip: true;
+        animate y { duration: T.motion ? 180ms : 0ms; easing: ease-out; }
+        if root.station.cover.width > 0: Image {
+            width: parent.width; height: parent.height;
+            source: root.station.cover; image-fit: cover;
+        }
+        if root.station.cover.width == 0: Image {
+            width: 20px; height: 20px; source: Now.icons.tab-wave; colorize: #fff;
+        }
+    }
+    Rectangle {
+        x: parent.width - 35px; y: 14px; width: 23px; height: 23px; border-radius: 12px;
+        background: root.active ? T.accent : #ffffff17;
+        Image { width: 12px; height: 12px; source: Now.icons.play; colorize: root.active ? #1a1721 : #fff; }
+    }
+    Text {
+        x: 12px; y: 62px; width: parent.width - 24px; height: 34px;
+        text: root.station.name; color: #fff; font-size: 15px * T.scale; font-weight: 700;
+        overflow: elide; wrap: word-wrap; vertical-alignment: top;
+    }
+    if root.station.description != "": Text {
+        x: 12px; y: parent.height - 27px; width: parent.width - 24px;
+        text: root.station.description; color: #ffffffb3; font-size: 11px; overflow: elide;
+    }
+    accessible-role: button;
+    accessible-label: root.station.name;
+    accessible-action-default => { root.select(); }
+    hit := TouchArea { mouse-cursor: pointer; clicked => { root.select(); } }
+}
+
+component WaveCapsule inherits Rectangle {
+    callback expand();
+    height: 66px;
+    property <int> target-time: floor(seek.preview * Now.duration-seconds);
+    property <string> preview-time: floor(root.target-time / 60) + ":" + (mod(root.target-time, 60) < 10 ? "0" : "") + mod(root.target-time, 60);
+
+    IconButton {
+        x: 0px; width: 49px; height: 49px; border-radius: 25px; background: T.accent;
+        icon: Now.playing ? Now.icons.pause : Now.icons.play;
+        tint: #1a1721; label: Now.playing ? "Пауза" : "Воспроизвести";
+        clicked => { Now.play-pause(); }
+        hold-enabled: true; held => { Now.timer-open = true; }
+    }
+    capsule := Rectangle {
+        x: 58px; width: parent.width - 116px;
+        height: parent.height;
+        border-radius: 28px;
+        background: #1c1a28e8;
+        border-width: 1px; border-color: #ffffff27;
+        TouchArea {
+            x: 18px; y: 3px; height: 30px; width: parent.width - 36px;
+            mouse-cursor: pointer;
+            accessible-role: button; accessible-label: "Открыть плеер";
+            accessible-action-default => { root.expand(); }
+            Text {
+                width: parent.width; text: Now.title; overflow: elide; horizontal-alignment: center;
+                color: parent.has-hover ? T.accent : #fff; font-size: 15px * T.scale; font-weight: 700;
+            }
+            clicked => { root.expand(); }
+        }
+        Text {
+            x: 16px; y: 40px;
+            text: seek.previewing ? root.preview-time : Now.position-text;
+            color: seek.previewing ? T.accent : #ffffffb3; font-size: 11px;
+        }
+        seek := DesktopSlider {
+            x: 58px; y: 32px; width: max(0px, parent.width - 116px); height: 29px;
+            value: Now.progress; enabled: Now.duration-seconds > 0;
+            ink: #fff; accent: T.accent; label: "Перемотка в «Моей волне»";
+            commit(value) => { Now.seek(value); }
+        }
+        Text {
+            x: parent.width - self.width - 16px; y: 40px; text: Now.duration-text;
+            color: #ffffffb3; font-size: 11px;
+        }
+    }
+    IconButton {
+        x: parent.width - self.width; width: 49px; height: 49px; border-radius: 25px;
+        background: #ffffff0f;
+        tint: Now.liked ? T.accent : #fff;
+        icon: Now.liked ? Now.icons.liked : Now.icons.like;
+        heart: true; label: "Любимые"; clicked => { Now.like(); }
+    }
+}
+
+component WaveStage inherits Rectangle {
+    in property <bool> animate-background;
+    in property <bool> active: true;
+    callback expand();
+    property <color> light: Now.has-track ? T.sampled : #a88bff;
+    property <length> cover-size: clamp(root.height * 0.235, 84px, 134px);
+    property <length> capsule-y: clamp(root.height * 0.76, 268px, root.height - 81px);
+    property <length> cover-y: root.capsule-y - root.cover-size - 15px;
+    property <bool> portrait: Now.cutout.width > 0 && root.cover-y > 170px;
+    property <bool> moving: root.active && T.full && Now.playing;
+    property <string> artist: Now.artist != "" ? Now.artist : Now.artists;
+    clip: true;
+
+    Rectangle {
+        property <angle> drift: root.animate-background && root.moving ? animation-tick() / 12000ms * 360deg : 0deg;
+        x: (parent.width - self.width) / 2 + sin(self.drift) * 32px;
+        y: root.cover-y + root.cover-size / 2 - self.height / 2;
+        width: min(parent.width * 0.94, 530px); height: self.width;
+        background: @radial-gradient(circle, root.light.with-alpha(0.20) 0%, root.light.with-alpha(0.07) 47%, transparent 76%);
+        animate background { duration: T.motion ? 530ms : 0ms; }
+    }
+    if Now.has-track: TouchArea {
+        x: 20px; y: root.portrait ? 42px : max(49px, root.cover-y - 78px);
+        width: parent.width - 40px; height: 63px;
+        mouse-cursor: pointer;
+        Text {
+            width: parent.width; horizontal-alignment: center; vertical-alignment: center;
+            text: root.artist; color: #fff; font-size: clamp(parent.width / 11, 24px, 42px) * T.scale;
+            font-weight: 800; overflow: elide;
+        }
+        clicked => { Now.open-artist(-1); }
+    }
+    if Now.has-track && root.portrait: TouchArea {
+        x: (parent.width - self.width) / 2; y: 114px;
+        width: min(parent.width - 32px, 350px);
+        height: max(0px, root.cover-y + root.cover-size / 2 - self.y);
+        mouse-cursor: pointer;
+        Image { width: parent.width; height: parent.height; source: Now.cutout; image-fit: contain; }
+        clicked => { Now.open-artist(-1); }
+    }
+    if Now.has-track: TouchArea {
+        x: (parent.width - self.width) / 2; y: root.cover-y;
+        width: root.cover-size; height: self.width;
+        mouse-cursor: pointer;
+        accessible-role: button; accessible-label: "Открыть плеер";
+        accessible-action-default => { root.expand(); }
+        Cover {
+            property <length> inset: parent.pressed ? 5px : parent.has-hover ? 0px : Now.playing ? 2px : 6px;
+            width: parent.width - self.inset * 2; height: self.width;
+            radius: 19px; source: Now.cover; reveal: true;
+            animate inset { duration: T.motion ? 230ms : 0ms; easing: ease-out; }
+        }
+        clicked => { root.expand(); }
+    }
+    if Now.has-track && Now.pill != "": Rectangle {
+        x: (parent.width - self.width) / 2; y: 6px; height: 30px;
+        width: min(parent.width - 32px, source-name.preferred-width + 50px);
+        border-radius: 15px; background: #ffffff10;
+        Pulse { x: 8px; running: root.moving; }
+        source-name := Text { x: 35px; width: parent.width - 45px; text: Now.pill; color: #fff; font-size: 12px; overflow: elide; }
+    }
+    if Now.has-track: WaveCapsule {
+        x: (parent.width - self.width) / 2; y: root.capsule-y;
+        width: min(parent.width - 16px, 545px);
+        expand => { root.expand(); }
+    }
+
+    if !Now.has-track: Rectangle {
+        y: max(12px, root.height / 2 - 119px);
+        height: 218px;
+        Image { y: 12px; source: Now.icons.tab-wave; width: 65px; height: 65px; colorize: T.accent; }
+        Text {
+            y: 101px; width: parent.width - 32px; horizontal-alignment: center;
+            text: Now.status != "" ? Now.status : "Персональный микс";
+            overflow: elide; color: #fff; font-size: 23px * T.scale; font-weight: 700;
+        }
+        Rectangle {
+            y: 156px; width: min(parent.width - 24px, 190px); height: 45px;
+            border-radius: 22px;
+            background: start.has-hover ? T.accent.brighter(0.12) : T.accent;
+            animate background { duration: T.motion ? 170ms : 0ms; }
+            Text { text: Now.loading ? "Загрузка…" : "Включить волну"; color: #19151f; font-weight: 700; font-size: 15px; }
+            start := TouchArea { enabled: !Now.loading; mouse-cursor: pointer; clicked => { Now.back-to-wave(); } }
+        }
+    }
+}
+
+export component DesktopWave inherits Rectangle {
+    in property <[WheelCard]> stations;
+    in property <int> stations-state;
+    in property <bool> active: true;
+    in property <bool> animate-background;
+    callback expand();
+    callback search();
+    callback station(int);
+    callback retry();
+    clip: true;
+    background: @linear-gradient(145deg, #171426 0%, #12111b 62%, #171622 100%);
+    property <length> margin: root.width >= 800px ? 24px : 14px;
+    property <bool> split: root.width >= 760px;
+    property <length> stage-height: clamp(root.height - 90px, root.split ? 414px : 405px, 650px);
+
+    Text {
+        x: root.margin; y: 16px; width: parent.width - root.margin * 2 - 60px;
+        text: "Моя волна"; color: #fff; font-size: 30px * T.scale; font-weight: 800; overflow: elide;
+    }
+    IconButton {
+        x: parent.width - root.margin - self.width; y: 12px; width: 42px; height: 42px;
+        icon: Now.icons.search; tint: #fff; label: "Поиск"; clicked => { root.search(); }
+    }
+    scroll := Flickable {
+        y: 66px; height: max(0px, root.height - self.y);
+        content-width: self.width;
+        content-height: max(self.height, frame.height + 16px);
+        mouse-drag-pan-enabled: true;
+        frame := Rectangle {
+            x: (scroll.width - self.width) / 2; y: 0px;
+            width: min(scroll.width - root.margin * 2, 1340px);
+            height: root.split ? stage.height : stage.height + stations-panel.height + 20px;
+            property <length> side-width: root.split ? clamp(self.width * 0.36, 276px, 410px) : self.width;
+            stage := WaveStage {
+                x: 0px; y: 0px; width: root.split ? parent.width - parent.side-width - 18px : parent.width;
+                height: root.stage-height;
+                animate-background: root.animate-background;
+                active: root.active;
+                expand => { root.expand(); }
+            }
+            stations-panel := Rectangle {
+                x: root.split ? parent.width - self.width : 0px;
+                y: root.split ? 0px : stage.height + 20px;
+                width: parent.side-width;
+                height: root.split ? stage.height : max(180px, 66px + self.rows * self.row-height + 14px);
+                property <int> cols: self.width >= 570px ? 3 : 2;
+                property <int> rows: ceil(root.stations.length / self.cols);
+                property <length> row-height: 132px;
+                property <length> cell-width: (self.width - 24px - (self.cols - 1) * 8px) / self.cols;
+                border-radius: 23px; background: #1b1927; border-width: 1px; border-color: #ffffff15;
+
+                Text { x: 16px; y: 16px; text: "Подборки"; color: #fff; font-size: 20px * T.scale; font-weight: 700; }
+                if Now.pill != "": Rectangle {
+                    x: parent.width - 108px; y: 15px; width: 94px; height: 30px;
+                    border-radius: 15px; background: back.has-hover ? #ffffff22 : #ffffff11;
+                    Text { text: "Моя волна"; color: #fff; font-size: 12px; }
+                    back := TouchArea { mouse-cursor: pointer; clicked => { Now.back-to-wave(); } }
+                }
+                if root.stations.length > 0: station-scroll := Flickable {
+                    y: 58px; height: parent.height - self.y - 7px;
+                    content-width: self.width;
+                    content-height: max(self.height, stations-panel.rows * stations-panel.row-height);
+                    mouse-drag-pan-enabled: true;
+                    for card[i] in root.stations: StationTile {
+                        x: 12px + mod(i, stations-panel.cols) * (stations-panel.cell-width + 8px);
+                        y: floor(i / stations-panel.cols) * stations-panel.row-height;
+                        width: stations-panel.cell-width; height: stations-panel.row-height - 8px;
+                        station: card;
+                        active: (Now.pill != "" && Now.pill == card.name) || (Now.pill == "" && Now.has-track && card.name == "Моя волна");
+                        select => { root.station(i); }
+                    }
+                }
+                if root.stations.length == 0: Text {
+                    x: 16px; y: 62px; width: parent.width - 32px;
+                    text: root.stations-state == 0 ? "Загружаем подборки…" : root.stations-state == 2 ? "Не удалось загрузить подборки" : "Подборок пока нет";
+                    color: #ffffffbb; font-size: 14px; wrap: word-wrap;
+                }
+                if root.stations.length == 0 && root.stations-state == 2: Rectangle {
+                    x: 16px; y: 107px; width: 118px; height: 36px;
+                    border-radius: 18px; background: #ffffff1d;
+                    Text { text: "Повторить"; color: #fff; font-size: 13px; font-weight: 700; }
+                    TouchArea { mouse-cursor: pointer; clicked => { root.retry(); } }
+                }
+            }
+        }
+    }
+}

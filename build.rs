@@ -1,6 +1,6 @@
 /// Имя приложения для людей: заголовок окна, трей, диспетчер задач, Discord, список устройств
 /// в аккаунте Яндекса. В коде доступно как `env!("APP_NAME")`.
-const APP_NAME: &str = "Яндекс Музыка RS";
+const APP_NAME: &str = "Яндекс Музыка RR";
 
 fn main() {
     println!("cargo:rustc-env=APP_NAME={APP_NAME}");
@@ -9,6 +9,15 @@ fn main() {
         slint_build::CompilerConfiguration::new().with_style("fluent".into()),
     )
     .unwrap();
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
+    for path in slint_build::compile_with_output_path(
+        root.join("android/ui/app.slint"),
+        out.join("rr_ui.rs"),
+        slint_build::CompilerConfiguration::new().with_style("fluent".into()),
+    ).unwrap() {
+        println!("cargo:rerun-if-changed={}", path.display());
+    }
     #[cfg(windows)]
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         resources::embed();

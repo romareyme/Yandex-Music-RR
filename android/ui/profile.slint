@@ -228,7 +228,9 @@ component Screen inherits Rectangle {
     animate background { duration: T.motion ? 220ms : 0ms; }
     TouchArea { }
     flick := Flickable {
-        y: 100px;
+        x: T.desktop ? (root.width - self.width) / 2 : 0px;
+        width: T.desktop ? min(root.width, 760px) : root.width;
+        y: T.desktop ? 64px : 100px;
         height: root.height - self.y;
         content-width: self.width;
         content-height: root.content-height + 46px + root.bottom;
@@ -249,18 +251,18 @@ component Screen inherits Rectangle {
     }
     Rectangle {
         y: 0;
-        height: 100px;
+        height: flick.y;
         background: T.bg;
     animate background { duration: T.motion ? 220ms : 0ms; }
     }
     BackArrow {
         x: 4px;
-        y: 48px;
+        y: T.desktop ? 10px : 48px;
         clicked => { root.back(); }
     }
     if -flick.content-y > 40px: Text {
         x: 56px;
-        y: 44px;
+        y: T.desktop ? 8px : 44px;
         height: 56px;
         text: root.title;
         color: T.fg;
@@ -667,11 +669,14 @@ component Appearance inherits Screen {
         Section { text: "Тема"; }
         Choice { titles: ["Авто", "Светлая", "Тёмная", "AMOLED"]; current <=> Prof.theme; picked => { Prof.changed(); } }
         Section { text: "Акцентный цвет"; }
-        Rectangle {
+        swatches := Rectangle {
             height: 58px;
-            for c[i] in [#ffda46,#ff97ba,#a5b1ff,#68e5bd,#ffac72,T.sampled]: Rectangle {
+            property <[color]> colors: T.system-accent-available
+                ? [#ffda46,#ff97ba,#a5b1ff,#68e5bd,#ffac72,T.sampled,T.system-accent]
+                : [#ffda46,#ff97ba,#a5b1ff,#68e5bd,#ffac72,T.sampled];
+            for c[i] in swatches.colors: Rectangle {
                 x: 12px + i * self.width;
-                width: (parent.width - 24px) / 6;
+                width: (parent.width - 24px) / swatches.colors.length;
                 Rectangle {
                     width: min(42px,parent.width - 4px);
                     height: self.width;
@@ -683,13 +688,13 @@ component Appearance inherits Screen {
                         height: self.width;
                         border-radius: self.width / 2;
                         background: c;
-                        if i == 5: Text { text: "A"; color: #14141a; font-weight: 800; }
+                        if i >= 5: Text { text: i == 5 ? "A" : "S"; color: #14141a; font-weight: 800; }
                     }
                 }
                 TouchArea { clicked => { T.palette = i; T.save(); Now.feedback(); } }
             }
         }
-        Text { text: "A — цвет текущей обложки"; color: T.fg.with-alpha(0.7); font-size: 14px; horizontal-alignment: center; }
+        Text { text: T.system-accent-available ? "A · цвет обложки     S · цвет системы" : "A · цвет текущей обложки"; color: T.fg.with-alpha(0.7); font-size: 14px; horizontal-alignment: center; }
         Section { text: "Плеер"; }
         Choice { titles: ["Сияние","Градиент","Минимализм"]; current <=> T.style; picked => { T.save(); } }
         Section { text: "Обложка"; }
@@ -698,7 +703,7 @@ component Appearance inherits Screen {
         Choice { titles: ["Меньше","Обычный","Крупнее"]; current <=> T.type-size; picked => { T.save(); } }
         Section { text: "Анимация"; }
         Choice { titles: ["Выкл.","Лёгкая","Полная"]; current <=> T.animation; picked => { T.save(); } }
-        SetRow { title: "Виброотклик"; kind: 1; on: T.haptics; clicked => { T.haptics = !T.haptics; T.save(); Now.feedback(); } }
+        if !T.desktop: SetRow { title: "Виброотклик"; kind: 1; on: T.haptics; clicked => { T.haptics = !T.haptics; T.save(); Now.feedback(); } }
         Section { text: "На главной"; }
         SetRow { title: "Продолжить слушать"; kind: 1; on: !T.hide-history; clicked => { T.hide-history = !T.hide-history; T.save(); } }
         SetRow { title: "Недавно добавленные"; kind: 1; on: !T.hide-recent; clicked => { T.hide-recent = !T.hide-recent; T.save(); } }

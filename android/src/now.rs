@@ -1,7 +1,7 @@
 //! Что играет: картинки трека, текст песни, исполнители, похожие треки и плейлисты для плеера.
 //! Качается в фоне при смене трека, состояние живёт в UI-потоке.
 
-use crate::covers::Images;
+use super::covers::Images;
 use crate::{App, ArtistCard, DeviceRow, Now, Row};
 use slint::{ComponentHandle, Image, Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
 use std::cell::RefCell;

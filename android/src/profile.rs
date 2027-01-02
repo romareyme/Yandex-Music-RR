@@ -147,7 +147,7 @@ pub fn bind(ui: &App, player: &Player) {
             "plus" => "https://plus.yandex.ru/my".to_string(),
             "support" => SUPPORT_CHAT.into(),
             "account" => "https://id.yandex.ru/personal".into(),
-            "help" => "https://yandex.ru/support/music-app-android/".into(),
+            "help" => "https://yandex.ru/support/music/".into(),
             "donate" => "https://pay.cloudtips.ru/p/befb620d".into(),
             "terms" => "https://yandex.ru/legal/music_mobile_agreement/".into(),
             "privacy" => "https://yandex.ru/legal/confidential/".into(),
@@ -246,7 +246,7 @@ fn appearance(ui: &App) {
     let t = ui.global::<T>();
     let choice = |name: &str, fallback, max| prefs[name].as_u64().unwrap_or(fallback).min(max) as i32;
     t.set_animation(choice("animation", 2, 2));
-    t.set_palette(choice("palette", 0, 5));
+    t.set_palette(choice("palette", 0, if t.get_system_accent_available() { 6 } else { 5 }));
     t.set_art(choice("art", 1, 2));
     t.set_type_size(choice("text", 1, 2));
     t.set_style(choice("style", 0, 2));

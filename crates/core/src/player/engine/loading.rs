@@ -76,7 +76,7 @@ impl Engine {
             let mut res = load_track(&api, &t, quality);
             // Не перескакиваем на следующие треки при переключении сети.
             for delay in [1, 2, 4, 8] {
-                if !cfg!(target_os = "android") || !res.as_ref().is_err_and(|e| transient(e)) { break; }
+                if !res.as_ref().is_err_and(|e| transient(e)) { break; }
                 {
                     let mut state = shared.lock().unwrap();
                     if state.track_generation != gen || !state.loading { return; }

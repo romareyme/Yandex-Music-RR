@@ -209,8 +209,12 @@ export component Player inherits Rectangle {
     }
     // Нижние блоки отталкиваются от обложки и кнопок.
     property <length> side: root.width < 370px ? 20px : 26px;
-    property <bool> split: root.width >= 560px && root.width > root.height;
-    property <length> body-width: min(root.width, root.split ? 1040px : 600px);
+    property <bool> docked-queue: T.desktop && root.queue-open && root.width >= 980px;
+    property <length> queue-width: root.docked-queue ? clamp(root.width * 0.30, 305px, 390px) : root.width;
+    property <length> player-width: root.width - (root.docked-queue ? root.queue-width : 0px);
+    animate player-width { duration: T.motion ? 200ms : 0ms; easing: ease-out; }
+    property <bool> split: T.desktop ? root.player-width >= 650px : root.width >= 560px && root.width > root.height;
+    property <length> body-width: min(root.player-width, root.split ? 1040px : 600px);
     property <length> w: root.body-width - 2 * root.side;
     property <length> art-y: root.header-y + (root.split ? 54px : 66px);
     property <length> art-limit: root.split
@@ -220,7 +224,7 @@ export component Player inherits Rectangle {
     property <length> art-x: root.split ? root.side : (root.body-width - root.art-size) / 2;
     in property <bool> from-mini;
     out property <length> hero-size: root.art-size * (Now.playing ? 1 : 0.928);
-    out property <length> hero-x: (root.width - root.body-width) / 2 + root.art-x + (root.art-size - root.hero-size) / 2;
+    out property <length> hero-x: (root.player-width - root.body-width) / 2 + root.art-x + (root.art-size - root.hero-size) / 2;
     out property <length> hero-y: root.art-y + (root.art-size - root.hero-size) / 2;
     out property <float> expansion: clamp(1 - root.y / max(1px, root.height), 0, 1);
     out property <bool> expanding: root.open && root.from-mini && T.full && !root.dragging && root.expansion < 1
@@ -273,7 +277,7 @@ export component Player inherits Rectangle {
         width: root.width;
         height: root.height;
         enabled: !root.lyrics-full && !root.queue-open && (!Now.lyrics-mode || !Now.has-lyrics);
-        property <length> cover-x: (root.width - root.body-width) / 2 + root.art-x;
+        property <length> cover-x: (root.player-width - root.body-width) / 2 + root.art-x;
         property <length> cover-y: root.art-y + flick.content-y;
         property <bool> on-cover: self.pressed-position.x >= self.cover-x
             && self.pressed-position.x <= self.cover-x + root.art-size
@@ -291,7 +295,8 @@ export component Player inherits Rectangle {
         }
 
         flick := Flickable {
-            width: root.width;
+            x: 0; width: root.player-width;
+            mouse-drag-pan-enabled: T.desktop;
             height: root.height;
             content-width: self.width;
             content-height: root.buttons-y + 48px + max(140px, 100px + root.bottom-inset);
@@ -972,14 +977,25 @@ export component Player inherits Rectangle {
     }
 
     // Очередь: текущий трек подсвечен, дальше — что заиграет.
-    if root.queue-open: Rectangle {
+    if root.queue-open: queue-panel := Rectangle {
+        x: root.width - root.queue-width;
+        width: root.queue-width;
         y: root.queue-y;
         height: root.height - self.y;
         background: @linear-gradient(180deg, root.tone 0%, #14131c 100%);
         TouchArea { }
+        if root.docked-queue: Rectangle {
+            x: 0px; width: 1px; background: #ffffff20;
+        }
+        if root.docked-queue: Text {
+            x: 16px; y: 13px; text: "Очередь"; color: #fff; font-size: 19px; font-weight: 700;
+        }
         queue := Flickable {
-            x: (root.width - self.width) / 2;
-            width: min(root.width, 680px);
+            x: (queue-panel.width - self.width) / 2;
+            y: root.docked-queue ? 46px : 0px;
+            width: min(queue-panel.width, 680px);
+            height: parent.height - self.y;
+            mouse-drag-pan-enabled: T.desktop;
             content-width: self.width;
             content-height: (Now.queue.length + 1) * 84.5px + max(60px, 24px + root.bottom-inset);
             Rectangle {
@@ -1057,7 +1073,7 @@ export component Player inherits Rectangle {
                 TouchArea {
                     clicked => {
                         Now.jump(i);
-                        root.queue-open = false;
+                        if !root.docked-queue { root.queue-open = false; }
                     }
                 }
             }
@@ -1091,7 +1107,7 @@ export component Player inherits Rectangle {
         y: root.header-y + 15px;
         x: 52px;
         width: max(0px, root.width - 152px);
-        text: root.queue-open ? "Очередь" : Now.source;
+        text: root.queue-open && !root.docked-queue ? "Очередь" : Now.source;
         overflow: elide;
         color: #ffffffe6;
         font-size: 14px;

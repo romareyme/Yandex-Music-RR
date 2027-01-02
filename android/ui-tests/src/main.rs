@@ -243,6 +243,7 @@ fn main() {
     });
     palette.set_dark(true);
     snap(&app, "home");
+    let overview_model = pages.get_page();
     let (added, add) = counter();
     pages.on_enqueue(move |_, _| add());
     swipe(&app, 178., 646., -98., 0.);
@@ -404,5 +405,156 @@ fn main() {
     pages.on_retry(on_again);
     tap(&app, 195., 236.);
     assert_eq!(again.get(), 1, "Повторная загрузка страницы");
+    palette.set_desktop(true);
+    palette.set_top(12.);
+    palette.set_dark(true);
+    app.window().set_size(slint::PhysicalSize::new(1200, 780));
+    app.set_tab(1);
+    let home = PPage {
+        title: "Главная".into(), root: true, has_search: true,
+        blocks: slint::ModelRc::new(slint::VecModel::from(vec![mix_for_desktop(), PBlock {
+            kind: 3, title: "Недавние треки".into(),
+            rows: slint::ModelRc::new(slint::VecModel::from(vec![PRow {
+                title: now.get_title(), subtitle: now.get_artists(), cover: now.get_cover(),
+                ..Default::default()
+            }])),
+            ..Default::default()
+        }])),
+        ..Default::default()
+    };
+    pages.set_page(home);
+    snap(&app, "desktop-home");
+    let prior_seek = seek.get();
+    tap(&app, 650., 756.);
+    assert!(seek.get() > prior_seek + 0.1, "Перемотка с нижней панели");
+    let prior = play.get();
+    tap(&app, 600., 723.);
+    assert_eq!(play.get(), prior + 1, "Кнопка воспроизведения на нижней панели");
+    let position = slint::LogicalPosition::new(380., 276.);
+    let button = PointerEventButton::Right;
+    let (context, on_context) = counter();
+    pages.on_menu(move |_, _| on_context());
+    app.window().dispatch_event(WindowEvent::PointerPressed { position, button });
+    app.window().dispatch_event(WindowEvent::PointerReleased { position, button });
+    assert_eq!(context.get(), 1, "Правый клик открывает меню трека");
+    let (enqueued, on_enqueued) = counter();
+    pages.on_enqueue(move |_, _| on_enqueued());
+    tap(&app, 1112., 276.);
+    assert_eq!(enqueued.get(), 1, "Кнопка в строке добавляет трек в очередь");
+    let volume = Rc::new(Cell::new(-1f32));
+    let value = volume.clone();
+    now.on_set_volume(move |v| value.set(v));
+    tap(&app, 1148., 735.);
+    assert!((volume.get() - 0.5).abs() < 0.01, "Громкость с нижней панели");
+    tap(&app, 1060., 735.);
+    assert!(now.get_player_open(), "Очередь открывается с нижней панели");
+    snap(&app, "desktop-queue");
+    tap(&app, 24., 36.);
+    assert!(now.get_player_open(), "Первое нажатие закрывает только очередь");
+    snap(&app, "desktop-player");
+    tap(&app, 24., 36.);
+    assert!(!now.get_player_open(), "Второе нажатие закрывает полноэкранный плеер");
+    app.invoke_refocus();
+    let previous = play.get();
+    app.window().dispatch_event(WindowEvent::KeyPressed { text: " ".into() });
+    app.window().dispatch_event(WindowEvent::KeyReleased { text: " ".into() });
+    assert_eq!(play.get(), previous + 1, "Пробел запускает или ставит на паузу");
+    pages.set_page(overview_model);
+    snap(&app, "desktop-overview");
+    app.set_tab(2);
+    pages.set_query("вечер".into());
+    pages.set_page(PPage { title: "Поиск".into(), root: true, search: true, ..Default::default() });
+    let (cleared, on_clear) = counter();
+    pages.on_search_submit(move |query| { if query.is_empty() { on_clear(); } });
+    snap(&app, "desktop-search");
+    tap(&app, 971., 41.);
+    assert_eq!(cleared.get(), 1, "Кнопка очистки сбрасывает поиск");
+    assert!(pages.get_query().is_empty());
+
+    app.set_tab(0);
+    pages.set_shown(false);
+    now.set_pill("Ночные поездки".into());
+    now.set_track_id("desktop-wave-demo".into());
+    app.set_wheel_state(1);
+    let wave_titles = [
+        ("Моя волна", "Персональный микс", [105, 73, 179]),
+        ("Ночные поездки", "Настроение", [75, 96, 167]),
+        ("Тёплый вечер", "В стиле артиста", [186, 98, 72]),
+        ("Открытия", "Новая музыка", [72, 152, 141]),
+        ("Спокойствие", "Настроение", [81, 132, 150]),
+        ("Больше энергии", "Настроение", [181, 85, 140]),
+    ];
+    let wave_cards = wave_titles.iter().enumerate().map(|(i, (name, description, [r, g, b]))| WheelCard {
+        name: (*name).into(), description: (*description).into(),
+        cover: if i == 0 { Default::default() } else { covers[(i - 1) % covers.len()].clone() },
+        color: slint::Color::from_rgb_u8(*r, *g, *b), round: i == 2,
+        ..Default::default()
+    }).collect::<Vec<_>>();
+    app.set_wheel(slint::ModelRc::new(slint::VecModel::from(wave_cards)));
+    palette.set_system_motion(true);
+    palette.set_animation(2);
+    app.global::<Recent>().set_tracks(slint::ModelRc::new(slint::VecModel::from(vec![
+        RecentTrack { id: "desktop-wave-demo".into(), title: now.get_title(), artist: now.get_artists(), cover: now.get_cover() },
+        RecentTrack { id: "older-test".into(), title: "Вечерний свет".into(), artist: "Север".into(), cover: covers[1].clone() },
+    ])));
+    snap(&app, "desktop-wave");
+    let (replayed, on_replay) = counter();
+    app.global::<Recent>().on_play(move |id| {
+        if id == "older-test" { on_replay(); }
+    });
+    tap(&app, 120., 368.);
+    assert_eq!(replayed.get(), 1, "Трек можно открыть из истории сбоку");
+    let played = play.get();
+    tap(&app, 600., 723.);
+    assert_eq!(play.get(), played, "На волне нет нижнего дубля плеера");
+    let wave_frame = app.window().take_snapshot().unwrap();
+    std::thread::sleep(Duration::from_millis(170));
+    platform::update_timers_and_animations();
+    let next_frame = app.window().take_snapshot().unwrap();
+    assert!(wave_frame.as_bytes() != next_frame.as_bytes(), "Индикатор волны движется во время игры");
+    palette.set_system_motion(false);
+    let wave_frame = app.window().take_snapshot().unwrap();
+    std::thread::sleep(Duration::from_millis(170));
+    platform::update_timers_and_animations();
+    let next_frame = app.window().take_snapshot().unwrap();
+    assert!(wave_frame.as_bytes() == next_frame.as_bytes(), "Системное отключение движения останавливает эффекты");
+    tap(&app, 536., 605.);
+    assert!((seek.get() - 0.5).abs() < 0.02, "Клик по шкале капсулы меняет позицию");
+    assert!(!now.get_player_open(), "Перемотка не раскрывает плеер");
+    let skipped = next.get();
+    swipe(&app, 445., 605., 172., 0.);
+    assert!((seek.get() - 0.76).abs() < 0.02, "Перетаскивание меняет позицию");
+    assert_eq!(next.get(), skipped, "Перемотка не переключает трек");
+    let (selected, choose_station) = counter();
+    app.on_play_wheel(move |index| { if index == 1 { choose_station(); } });
+    tap(&app, 1085., 173.);
+    assert_eq!(selected.get(), 1, "Выбор подборки мышью");
+    tap(&app, 460., 574.);
+    assert!(now.get_player_open(), "Заголовок капсулы раскрывает плеер");
+    now.set_player_open(false);
+    app.window().set_size(slint::PhysicalSize::new(740, 650));
+    snap(&app, "desktop-wave-compact");
+    app.window().set_size(slint::PhysicalSize::new(1200, 780));
+    app.set_wheel(slint::ModelRc::default());
+    app.set_wheel_state(2);
+    now.set_has_track(false);
+    now.set_pill("".into());
+    snap(&app, "desktop-wave-idle");
+    let (reloaded, reload) = counter();
+    app.on_reload_wheel(reload);
+    tap(&app, 900., 190.);
+    assert_eq!(reloaded.get(), 1, "Можно повторить загрузку подборок");
+
     println!("Все проверки пройдены");
+}
+
+fn mix_for_desktop() -> PBlock {
+    PBlock {
+        kind: 7,
+        text: "wave".into(),
+        title: "Персональный микс".into(),
+        subtitle: "Моя волна".into(),
+        bg: slint::Color::from_rgb_u8(95, 64, 174),
+        ..Default::default()
+    }
 }

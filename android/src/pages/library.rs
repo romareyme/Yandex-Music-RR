@@ -23,7 +23,7 @@ fn save(name: &str, data: Value) {
         .and_then(|_| std::fs::write(dir.join(name), data.to_string()))
         .is_err()
     {
-        crate::toast("Не удалось сохранить изменения на телефоне");
+        crate::toast("Не удалось сохранить изменения на устройстве");
     }
 }
 fn pins() -> Vec<Pin> {

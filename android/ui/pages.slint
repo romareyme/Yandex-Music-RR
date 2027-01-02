@@ -2,7 +2,7 @@
 
 import { Library } from "library.slint";
 import { ListView } from "std-widgets.slint";
-import { Icons, Now, Cover, T, Pulse } from "common.slint";
+import { Icons, Now, Cover, T, Pulse, IconButton } from "common.slint";
 import { Prof } from "profile.slint";
 
 export struct PCard {
@@ -245,7 +245,11 @@ component TrackLine inherits Rectangle {
     callback enqueue();
     height: 76px;
     property <bool> current: root.item.id != "" && root.item.id == Now.track-id;
-    background: self.current ? T.card : transparent;
+    border-radius: T.desktop ? 12px : 0px;
+    background: self.current ? (T.desktop ? T.highlight.with-alpha(0.13) : T.card)
+        : T.desktop && (row-hit.has-hover || queue-hit.has-hover || track-menu.has-hover) ? T.fg.with-alpha(0.055) : transparent;
+    animate background { duration: T.desktop && T.motion ? 135ms : 0ms; }
+    property <length> tail: T.desktop ? 90px : 48px;
     // Место трека в альбоме, у играющего вместо него индикатор.
     if root.item.pos != "" && !(root.plain && root.current): Text {
         x: root.plain ? 16px : 8px;
@@ -285,7 +289,7 @@ component TrackLine inherits Rectangle {
     HorizontalLayout {
         x: root.left + 64px;
         y: root.item.subtitle == "" ? 27px : 16px;
-        width: root.width - root.left - 64px - 48px;
+        width: root.width - root.left - 64px - root.tail;
         height: 22px;
         spacing: 4px;
         alignment: start;
@@ -307,7 +311,7 @@ component TrackLine inherits Rectangle {
     Text {
         x: root.left + 64px;
         y: 40px;
-        width: root.width - root.left - 64px - 48px;
+        width: root.width - root.left - 64px - root.tail;
         text: root.item.subtitle;
         color: T.fg.with-alpha(0.50);
         font-size: 14px * T.scale;
@@ -319,11 +323,17 @@ component TrackLine inherits Rectangle {
         triggered => { row-hit.used = true; Now.feedback(); root.menu(); }
     }
     row-hit := TouchArea {
+        mouse-cursor: T.desktop ? pointer : default;
         property <bool> used;
         property <length> dx: self.mouse-x - self.pressed-x;
         property <length> dy: self.mouse-y - self.pressed-y;
         pointer-event(e) => {
-            if e.kind == PointerEventKind.down { self.used = false; }
+            if e.kind == PointerEventKind.down {
+                self.used = false;
+                if T.desktop && e.button == PointerEventButton.right {
+                    self.used = true; root.menu();
+                }
+            }
             if e.kind == PointerEventKind.up && !self.used && abs(self.dx) > 62px && abs(self.dx) > abs(self.dy) * 1.6 {
                 self.used = true; root.enqueue();
             }
@@ -335,18 +345,31 @@ component TrackLine inherits Rectangle {
             Text { text: "+ В очередь"; color: abs(row-hit.dx) > 62px ? #17171a : T.fg; font-size: 15px; font-weight: 600; }
         }
     }
-    Rectangle {
+    queue-hit := TouchArea {
+        visible: T.desktop;
+        x: root.width - 91px;
+        width: 40px; height: 40px;
+        mouse-cursor: pointer;
+        accessible-role: button; accessible-label: "Добавить в очередь";
+        accessible-action-default => { root.enqueue(); }
+        Image {
+            visible: row-hit.has-hover || queue-hit.has-hover || track-menu.has-hover;
+            width: 18px; height: 18px;
+            source: root.icons.queue; colorize: queue-hit.has-hover ? T.highlight : T.fg.with-alpha(0.69);
+        }
+        clicked => { root.enqueue(); }
+    }
+    track-menu := TouchArea {
         x: root.width - 52px;
         width: 48px;
+        mouse-cursor: T.desktop ? pointer : default;
         Image {
             width: 24px;
             height: 24px;
             source: root.icons.more;
-            colorize: T.fg.with-alpha(0.40);
+            colorize: track-menu.has-hover && T.desktop ? T.highlight : T.fg.with-alpha(0.40);
         }
-        TouchArea {
-            clicked => { root.menu(); }
-        }
+        clicked => { root.menu(); }
     }
 }
 
@@ -799,7 +822,7 @@ component BlockView inherits Rectangle {
         : root.kind == K.chips ? 52px
         : root.kind == K.wave ? 104px
         : root.kind == K.concerts ? root.card-rows * (root.cell * 1.4 + 88px)
-        : root.kind == K.shortcuts ? 112px
+        : root.kind == K.shortcuts ? (T.desktop ? ceil(root.block.cards.length / (root.width >= 680px ? 4 : 2)) * 60px + 12px : 112px)
         : root.kind == K.link ? 96px
         : root.kind == K.about ? root.about-w * 0.9 + 32px
         : root.kind == K.tiles ? root.pairs * 92px
@@ -1188,7 +1211,7 @@ component BlockView inherits Rectangle {
         cards: root.block.cards;
         clicked(i) => { Pages.card(root.index, i); }
     }
-    if root.kind == K.shortcuts: Rectangle {
+    if root.kind == K.shortcuts && !T.desktop: Rectangle {
         y: root.top;
         height: 112px;
         for c[i] in root.block.cards: Rectangle {
@@ -1221,6 +1244,32 @@ component BlockView inherits Rectangle {
             TouchArea {
                 clicked => { Pages.card(root.index, i); }
             }
+        }
+    }
+    if root.kind == K.shortcuts && T.desktop: Rectangle {
+        y: root.top; height: root.body;
+        property <int> columns: root.width >= 680px ? 4 : 2;
+        property <length> cell-width: (self.width - 32px - (self.columns - 1) * 10px) / self.columns;
+        for c[i] in root.block.cards: Rectangle {
+            x: 16px + mod(i, parent.columns) * (parent.cell-width + 10px);
+            y: 7px + floor(i / parent.columns) * 60px;
+            width: parent.cell-width; height: 51px;
+            border-radius: 12px;
+            background: shortcut-hit.has-hover ? c.bg.with-alpha(0.30) : c.bg.with-alpha(0.16);
+            border-width: 1px; border-color: shortcut-hit.has-hover ? c.fg.with-alpha(0.60) : T.fg.with-alpha(0.10);
+            animate background, border-color { duration: T.motion ? 160ms : 0ms; }
+            Rectangle {
+                x: 9px; width: 34px; height: 34px; border-radius: 9px;
+                background: @linear-gradient(130deg, c.bg 0%, c.fg 100%);
+                Image { width: 19px; height: 19px; source: c.cover; colorize: #fff; }
+            }
+            Text {
+                x: 51px; width: parent.width - 58px; text: c.title;
+                color: T.fg; font-size: 13px * T.scale; font-weight: 650; overflow: elide;
+            }
+            accessible-role: button; accessible-label: c.title;
+            accessible-action-default => { Pages.card(root.index, i); }
+            shortcut-hit := TouchArea { mouse-cursor: pointer; clicked => { Pages.card(root.index, i); } }
         }
     }
     if root.kind == K.link: Rectangle {
@@ -1638,7 +1687,8 @@ export component PageView inherits Rectangle {
     animate background { duration: T.motion ? 240ms : 0ms; }
     property <PPage> page: Pages.page;
     property <length> bar-y: T.top;
-    property <length> bar-h: 56px;
+    property <length> bar-h: T.desktop ? 62px : 56px;
+    property <length> margin: T.desktop ? clamp((root.width - 1200px) / 2, 14px, 90px) : 0px;
     TouchArea { }
 
     list := ListView {
@@ -1651,7 +1701,7 @@ export component PageView inherits Rectangle {
             blk := BlockView {
                 x: (parent.width - self.width) / 2;
                 y: 0;
-                width: min(parent.width, 1120px);
+                width: min(parent.width - 2 * root.margin, T.desktop ? 1200px : 1120px);
                 block: b;
                 index: i;
                 icons: root.icons;
@@ -1697,9 +1747,12 @@ export component PageView inherits Rectangle {
         y: 0;
         height: root.bar-y + root.bar-h;
         background: root.solid ? T.bg : transparent;
+        if T.desktop && root.solid: Rectangle {
+            y: parent.height - 1px; height: 1px; background: T.fg.with-alpha(0.08);
+        }
     }
     if !root.page.search: Text {
-        x: root.page.root ? 16px : 64px;
+        x: root.margin + (root.page.root ? 16px : 64px);
         y: root.bar-y;
         width: max(0px,root.width - self.x - (Library.can-pin || Library.can-grid || root.page.title == "Коллекция" ? 108px : 60px));
         height: root.bar-h;
@@ -1708,13 +1761,13 @@ export component PageView inherits Rectangle {
         color: T.fg;
         font-family: T.display-font;
         font-weight: 800;
-        font-size: 22px;
-        horizontal-alignment: root.page.root ? left : center;
+        font-size: T.desktop ? 26px * T.scale : 22px;
+        horizontal-alignment: T.desktop || root.page.root ? left : center;
         vertical-alignment: center;
         overflow: elide;
     }
     if !root.page.root && !root.page.search: Rectangle {
-        x: 4px;
+        x: root.margin + 4px;
         y: root.bar-y + 4px;
         width: 48px;
         height: 48px;
@@ -1792,14 +1845,15 @@ export component PageView inherits Rectangle {
         }
     }
     if root.page.search: Rectangle {
-        x: 12px;
-        y: root.bar-y + 2px;
-        width: root.width - 24px;
-        height: 52px;
-        border-radius: 26px;
-        background: T.bg;
+        x: root.margin + 12px;
+        y: root.bar-y + (T.desktop ? 7px : 2px);
+        width: T.desktop ? min(root.width - self.x - 16px, 740px) : root.width - 24px;
+        height: T.desktop ? 47px : 52px;
+        border-radius: T.desktop ? 13px : 26px;
+        background: T.desktop ? T.card : T.bg;
         border-width: 1.5px;
-        border-color: #d9c6ff;
+        border-color: T.desktop ? (query-input.has-focus ? T.highlight.with-alpha(0.72) : T.fg.with-alpha(0.16)) : #d9c6ff;
+        animate border-color { duration: T.desktop && T.motion ? 140ms : 0ms; }
         TouchArea {
             x: 50px;
             y: 0;
@@ -1835,7 +1889,7 @@ export component PageView inherits Rectangle {
         if Pages.query == "" && query-input.preedit-text == "": Text {
             x: 50px;
             y: 0;
-            width: parent.width - 66px;
+            width: parent.width - (T.desktop ? 101px : 66px);
             height: parent.height;
             text: "Трек, альбом, исполнитель, подкаст";
             color: T.fg.with-alpha(0.40);
@@ -1846,10 +1900,10 @@ export component PageView inherits Rectangle {
         FocusScope {
             x: 50px;
             y: 0;
-            width: parent.width - 66px;
+            width: parent.width - (T.desktop ? 101px : 66px);
             height: parent.height;
             capture-key-pressed(e) => {
-                if e.text == Key.Back {
+                if e.text == Key.Back || (T.desktop && e.text == Key.Escape) {
                     Pages.back();
                     return accept;
                 }
@@ -1873,6 +1927,14 @@ export component PageView inherits Rectangle {
                 edited => { Pages.search-edited(self.text); }
                 accepted => { Pages.search-submit(self.text); }
             }
+        }
+        if T.desktop && Pages.query != "": TouchArea {
+            x: parent.width - 40px; width: 39px; height: parent.height;
+            mouse-cursor: pointer;
+            accessible-role: button; accessible-label: "Очистить поиск";
+            accessible-action-default => { Pages.query = ""; Pages.search-submit(""); query-input.focus(); }
+            Text { text: "×"; color: parent.has-hover ? T.highlight : T.fg.with-alpha(0.65); font-size: 23px; }
+            clicked => { Pages.query = ""; Pages.search-submit(""); query-input.focus(); }
         }
     }
 

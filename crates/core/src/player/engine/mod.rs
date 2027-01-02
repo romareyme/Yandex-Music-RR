@@ -420,11 +420,9 @@ impl Engine {
                     if let Some(api) = self.api.clone() {
                         let tx = self.tx.clone();
                         let (resume_api, resume_tx, gen) = (api.clone(), tx.clone(), self.gen);
-                        #[cfg(target_os = "android")]
                         let resume_uid = acc.uid.clone();
                         thread::spawn(move || {
                             let res = fetch_resume(&resume_api);
-                            #[cfg(target_os = "android")]
                             let res = super::wave_session::with_checkpoint(&resume_api, &resume_uid, res);
                             let _ = resume_tx.send(Msg::Resume(gen, res));
                         });

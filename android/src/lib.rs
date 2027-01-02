@@ -1,20 +1,35 @@
-//! Яндекс Музыка RR для Android: окно, системные вызовы и фон «Моей волны» поверх `yamusic-core`.
+//! Общий интерфейс Яндекс Музыки RR поверх `yamusic-core`.
 
 mod blob;
 mod covers;
-mod download;
+pub(crate) mod download;
 mod home;
-mod interaction;
+pub(crate) mod interaction;
 mod icons;
-mod media;
+#[cfg(target_os = "android")]
+pub(crate) mod media;
+#[cfg(not(target_os = "android"))]
+#[path = "../../src/rr/media.rs"]
+pub(crate) mod media;
+#[cfg(target_os = "android")]
 mod mood;
-mod now;
+pub(crate) mod now;
+#[cfg(target_os = "android")]
 mod original;
-mod pages;
-mod profile;
-mod sys;
+pub(crate) mod pages;
+pub(crate) mod profile;
+#[cfg(target_os = "android")]
+pub(crate) mod sys;
+#[cfg(not(target_os = "android"))]
+#[path = "../../src/rr/sys.rs"]
+pub(crate) mod sys;
+#[cfg(target_os = "android")]
 mod vector;
+#[cfg(target_os = "android")]
 mod wave_gl;
+#[cfg(not(target_os = "android"))]
+#[path = "../../src/rr/recent.rs"]
+mod recent;
 
 use covers::Images;
 use icons::load_icons;
@@ -24,13 +39,19 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use yamusic_core::api::{self, auth, Api, Track};
-use yamusic_core::config::{self, log, Config, Secrets};
+use yamusic_core::config::{self, log, Config};
+#[cfg(target_os = "android")]
+use yamusic_core::config::Secrets;
+#[cfg(target_os = "android")]
 use yamusic_core::data::assets;
 use yamusic_core::player::{After, Cmd, ListKind, Player, Repeat, Source, Status};
 
+#[cfg(target_os = "android")]
 slint::include_modules!();
+#[cfg(not(target_os = "android"))]
+include!(concat!(env!("OUT_DIR"), "/rr_ui.rs"));
 
-static UI: std::sync::OnceLock<slint::Weak<App>> = std::sync::OnceLock::new();
+pub(crate) static UI: std::sync::OnceLock<slint::Weak<App>> = std::sync::OnceLock::new();
 
 /// Короткое сообщение над мини-плеером, с любого потока.
 pub fn toast(text: impl Into<String>) {
@@ -51,7 +72,7 @@ pub fn toast(text: impl Into<String>) {
 }
 
 thread_local! {
-    static IMAGES: Images = Images::new();
+    pub(crate) static IMAGES: Images = Images::new();
 }
 
 /// Таймер сна: пауза в назначенное время или когда доиграет трек `after_track`.
@@ -61,6 +82,7 @@ struct SleepTimer {
     after_track: Option<String>,
 }
 
+#[cfg(target_os = "android")]
 #[no_mangle]
 fn android_main(app: slint::android::AndroidApp) {
     // Slint ставит платформу раз на процесс: второе окно в живом процессе останется чёрным.
@@ -92,6 +114,7 @@ fn android_main(app: slint::android::AndroidApp) {
 
 /// Приложение скрыто или системе не хватает памяти: обложки скачаются заново, когда понадобятся,
 /// а освобождённое аллокатор сразу отдаёт системе.
+#[cfg(target_os = "android")]
 fn on_lifecycle(event: &slint::android::android_activity::PollEvent<'_>) {
     use slint::android::android_activity::{MainEvent, PollEvent};
     if let PollEvent::Main(MainEvent::ConfigChanged { .. } | MainEvent::Resume { .. }) = event {
@@ -121,13 +144,25 @@ fn on_lifecycle(event: &slint::android::android_activity::PollEvent<'_>) {
     }
 }
 
+#[cfg(not(target_os = "android"))]
+pub fn run_desktop(start_hidden: bool) -> Result<(), slint::PlatformError> {
+    run_app(start_hidden)
+}
+
+#[cfg(target_os = "android")]
 fn run() -> Result<(), slint::PlatformError> {
+    run_app(false)
+}
+
+fn run_app(_start_hidden: bool) -> Result<(), slint::PlatformError> {
     let ui = App::new()?;
     let _ = UI.set(ui.as_weak());
     ui.global::<T>().set_system_motion(sys::animations_enabled());
+    ui.global::<Now>().set_version(env!("CARGO_PKG_VERSION").into());
     if let Some(top) = sys::status_bar_height() {
         ui.global::<T>().set_top(top);
     }
+    #[cfg(target_os = "android")]
     let shader = match original::Apk::open_installed() {
         Some(mut apk) => {
             original::register_fonts(&mut apk);
@@ -152,7 +187,17 @@ fn run() -> Result<(), slint::PlatformError> {
         }
     };
 
+    #[cfg(not(target_os = "android"))]
+    {
+        ui.global::<T>().set_desktop(true);
+        ui.global::<T>().set_top(12.);
+        set_icons(&ui, load_icons(|_| None));
+        sys::configure_window(&ui);
+    }
+
+    #[cfg(target_os = "android")]
     let wave: Rc<RefCell<Option<wave_gl::Wave>>> = Default::default();
+    #[cfg(target_os = "android")]
     if let Some(src) = shader {
         install_wave(&ui, src, wave.clone());
     }
@@ -169,7 +214,10 @@ fn run() -> Result<(), slint::PlatformError> {
     }));
 
     // Громкость на телефоне задают кнопки системы, своего ползунка у оригинала нет.
+    #[cfg(target_os = "android")]
     player.send(Cmd::Volume(1.0));
+    #[cfg(not(target_os = "android"))]
+    media::bind(&ui, &player, _start_hidden)?;
     media::start(player.clone());
     profile::bind(&ui, &player);
     {
@@ -185,6 +233,8 @@ fn run() -> Result<(), slint::PlatformError> {
     if let Some(token) = cfg.token {
         logged_in(&ui, &token, &player);
         player.send(Cmd::Login(token));
+        #[cfg(not(target_os = "android"))]
+        refresh_desktop_token(&ui, &player);
     } else {
         start_login(&ui, player.clone());
     }
@@ -215,10 +265,13 @@ fn run() -> Result<(), slint::PlatformError> {
     }
     ui.on_open_login(|| sys::open_url("https://ya.ru/device"));
 
+    #[cfg(not(target_os = "android"))]
+    let update_platform = Rc::new(media::update_hook(&ui, &player));
     // Плеер шлёт notify на каждое событие, а позиция трека меняется и без событий.
     let refresh = {
         let weak = ui.as_weak();
         let player = player.clone();
+        #[cfg(target_os = "android")]
         let wave = wave.clone();
         let queue: Rc<RefCell<Vec<String>>> = Default::default();
         let visual = Rc::new(RefCell::new(interaction::Visual::default()));
@@ -227,8 +280,10 @@ fn run() -> Result<(), slint::PlatformError> {
             if let Some(ui) = weak.upgrade() {
                 if !ui.global::<Now>().get_foreground() && last.get().elapsed() < Duration::from_millis(850) { return; }
                 last.set(Instant::now());
-                sync(&ui, &player, &wave, &queue, &mut visual.borrow_mut());
+                sync(&ui, &player, #[cfg(target_os = "android")] &wave, &queue, &mut visual.borrow_mut());
                 tick_sleep(&ui, &player, &sleep);
+                #[cfg(not(target_os = "android"))]
+                update_platform();
             }
         }
     };
@@ -237,7 +292,11 @@ fn run() -> Result<(), slint::PlatformError> {
     let timer = slint::Timer::default();
     timer.start(slint::TimerMode::Repeated, Duration::from_millis(200), refresh);
 
-    ui.run()
+    #[cfg(target_os = "android")]
+    return ui.run();
+
+    #[cfg(not(target_os = "android"))]
+    media::run(&ui, _start_hidden)
 }
 
 fn logged_in(ui: &App, token: &str, player: &Player) {
@@ -254,6 +313,8 @@ fn logged_in(ui: &App, token: &str, player: &Player) {
             download::start(a.clone(), std::path::Path::new(""), yamusic_core::data::save::Naming::Plain, vec![t]);
         }
     });
+    #[cfg(not(target_os = "android"))]
+    recent::bind(ui, api.clone(), player);
     profile::start(ui, api);
     ui.set_logged_in(true);
     ui.invoke_tab_clicked(1);
@@ -274,6 +335,8 @@ fn logout(ui: &App, player: &Player) {
     c.token_expires = None;
     c.save();
     profile::clear(ui);
+    #[cfg(not(target_os = "android"))]
+    recent::clear(ui);
     interaction::clear(ui);
     let _ = std::fs::remove_file(config::dir().join("last-track.json"));
     ui.set_started(false);
@@ -501,7 +564,7 @@ fn timer_text(sec: f32) -> String {
 }
 
 /// Состояние плеера → свойства окна и сцена волны.
-fn sync(ui: &App, player: &Player, wave: &Rc<RefCell<Option<wave_gl::Wave>>>, queue: &Rc<RefCell<Vec<String>>>, visual: &mut interaction::Visual) {
+fn sync(ui: &App, player: &Player, #[cfg(target_os = "android")] wave: &Rc<RefCell<Option<wave_gl::Wave>>>, queue: &Rc<RefCell<Vec<String>>>, visual: &mut interaction::Visual) {
     let s = player.state();
     if !s.uid.is_empty() && now::uid() != s.uid && ui.get_logged_in() {
         now::set_uid(&s.uid);
@@ -512,6 +575,8 @@ fn sync(ui: &App, player: &Player, wave: &Rc<RefCell<Option<wave_gl::Wave>>>, qu
     let now = ui.global::<Now>();
     now.set_track_id(s.track.as_ref().map(|t| t.id.as_str()).unwrap_or("").into());
     visual.update(ui, &s);
+    #[cfg(not(target_os = "android"))]
+    recent::update(ui, &s);
     now.set_playing(s.playing);
     now.set_format(s.format.as_str().into());
     now.set_reconnecting(s.reconnecting);
@@ -567,6 +632,7 @@ fn sync(ui: &App, player: &Player, wave: &Rc<RefCell<Option<wave_gl::Wave>>>, qu
         q.clear();
         q.extend(s.upcoming.iter().map(|t| t.id.clone()));
     }
+    #[cfg(target_os = "android")]
     if wave.borrow_mut().as_mut().is_some_and(|w| w.set_mood(s.track.as_ref().and_then(|t| t.mood))) {
         ui.window().request_redraw();
     }
@@ -588,6 +654,39 @@ fn set_queue(ui: &App, tracks: &[Track]) {
         }
     });
     ui.global::<Now>().set_queue(ModelRc::from(model));
+}
+
+/// A refresh must not restore a session after the user logs out or switches accounts.
+#[cfg(not(target_os = "android"))]
+fn refresh_desktop_token(ui: &App, player: &Player) {
+    let c = Config::load();
+    let (Some(access), Some(refresh), Some(expires)) = (c.token, c.refresh_token, c.token_expires) else { return };
+    if expires > config::now_secs() + 30 * 86400 { return; }
+    let weak = ui.as_weak();
+    let player = player.clone();
+    std::thread::spawn(move || {
+        let token = match auth::refresh(&refresh) {
+            Ok(token) => token,
+            Err(error) => {
+                log(format!("продление входа: {error}"));
+                return;
+            }
+        };
+        let _ = weak.upgrade_in_event_loop(move |ui| {
+            let mut c = Config::load();
+            if c.token.as_deref() != Some(&access) || !ui.get_logged_in() { return; }
+            c.token = Some(token.access.clone());
+            c.refresh_token = token.refresh.or(Some(refresh));
+            c.token_expires = token.expires_in.map(|duration| config::now_secs() + duration);
+            c.save();
+            logged_in(&ui, &token.access, &player);
+            if player.state().uid.is_empty() {
+                player.send(Cmd::Login(token.access));
+            } else {
+                player.send(Cmd::UpdateToken(token.access));
+            }
+        });
+    });
 }
 
 /// Вход по коду: показать код, открыть ya.ru/device, ждать подтверждения в фоне.
@@ -647,6 +746,7 @@ fn set_icons(ui: &App, icons: Icons) {
 }
 
 /// Сетевые запросы не должны задерживать первый кадр. Создаём Image только в UI-потоке.
+#[cfg(target_os = "android")]
 fn load_web_assets(ui: &App, fonts: bool) {
     let weak = ui.as_weak();
     std::thread::spawn(move || {
@@ -685,6 +785,7 @@ fn load_web_assets(ui: &App, fonts: bool) {
 }
 
 /// Иконка по имени из оригинала: своя или из спрайта веб-версии.
+#[cfg(target_os = "android")]
 fn web_icon(sprite: &assets::Sprite, name: &str) -> Option<slint::Image> {
     let id = WEB_ICONS.iter().find(|(android, _)| *android == name)?.1;
     let vars = std::collections::HashMap::from([
@@ -697,6 +798,7 @@ fn web_icon(sprite: &assets::Sprite, name: &str) -> Option<slint::Image> {
 }
 
 /// Иконки Android и ближайшие к ним символы спрайта веб-версии.
+#[cfg(target_os = "android")]
 const WEB_ICONS: &[(&str, &str)] = &[
     ("ic_yandex_music_logo_ru", "musicLogoLeftRu"),
     ("ic_lightning_16", "lightning_xxs"),
@@ -743,6 +845,7 @@ const WEB_ICONS: &[(&str, &str)] = &[
 ];
 
 /// Шейдер волны рисуется перед интерфейсом в каждом кадре, пока окно на экране.
+#[cfg(target_os = "android")]
 fn install_wave(ui: &App, fragment: String, wave: Rc<RefCell<Option<wave_gl::Wave>>>) {
     let weak = ui.as_weak();
     let res = ui.window().set_rendering_notifier(move |state, api| match state {

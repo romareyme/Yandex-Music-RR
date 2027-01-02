@@ -1,4 +1,4 @@
-//! Яндекс Музыка RS — неофициальный клиент Яндекс Музыки. Точка входа: один экземпляр
+//! Яндекс Музыка RR — неофициальный клиент Яндекс Музыки. Точка входа: один экземпляр
 //! на пользователя, выбор рендерера, запуск окна.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -9,6 +9,13 @@ mod platform;
 mod sprites;
 mod vibe;
 mod yandex_id;
+#[path = "../android/src/lib.rs"]
+mod rr;
+use rr::{
+    download, interaction, media, now, pages, sys, toast, track_link,
+    App, ArtistCard, DeviceRow, Icons, Library, LibraryItem, Now, PBlock, PCard, PPage, PRow,
+    Pages, Prof, Row, T, WheelCard, IMAGES, UI,
+};
 
 /// С `panic = "abort"` и без консоли паника закрывает приложение без следа. Пишем в log.txt
 /// поток, сообщение и место: стек в сборке со `strip` — одни адреса.
@@ -50,5 +57,9 @@ fn main() -> Result<(), slint::PlatformError> {
     platform::update::cleanup();
     platform::sys::refresh_autostart();
     let start_hidden = std::env::args().any(|a| a == "--tray");
-    gui::run(start_hidden)
+    if std::env::args().any(|arg| arg == "--classic-ui") {
+        gui::run(start_hidden)
+    } else {
+        rr::run_desktop(start_hidden)
+    }
 }
